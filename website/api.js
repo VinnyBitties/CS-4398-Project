@@ -58,6 +58,14 @@ function errorMessage(res, fallback) {
 	return (res.data && res.data.message) || fallback;
 }
 
+const signatureCandidates = {
+	list: (status, offset = 0) => api("/signature-candidates?limit=20&offset=" + offset + (status ? "&status=" + encodeURIComponent(status) : "")),
+	get: (id, offset = 0) => api("/signature-candidates/" + encodeURIComponent(id) + "?limit=20&offset=" + offset),
+	review: (id, action, reason, version) => api("/signature-candidates/" + encodeURIComponent(id) + "/review", {
+		method: "POST", body: { action, reason, expected_version: version },
+	}),
+};
+
 // Fills an element (the sidebar's #account box) with who is signed in and a
 // log out / log in link. `loginPage` is the path to index.html from the page.
 async function renderAccount(elementId, loginPage) {
@@ -84,4 +92,11 @@ async function renderAccount(elementId, loginPage) {
 		link.textContent = "Log in";
 	}
 	box.append(who, link);
+	if (user && user.can_review_signatures) {
+		const reviewLink = document.createElement("a");
+		reviewLink.href = "signatures.html";
+		reviewLink.textContent = "Signature review";
+		if (location.pathname.endsWith("/signatures.html")) reviewLink.setAttribute("aria-current", "page");
+		box.append(reviewLink);
+	}
 }
