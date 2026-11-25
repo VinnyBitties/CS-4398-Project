@@ -73,6 +73,9 @@ router.post("/auth/register", async (req, res, next) => {
     return res.status(403).json({ error: "registration_closed", message: "New accounts are not being accepted." });
   }
   const { username, password } = readCredentials(req);
+  if (config.signatureReviewerUsernames.includes(username.toLowerCase())) {
+    return res.status(403).json({ error: "reserved_username", message: "That username is reserved. Contact the application operator." });
+  }
   if (!USERNAME_RE.test(username)) {
     return res.status(400).json({
       error: "invalid_username",

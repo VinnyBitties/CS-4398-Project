@@ -86,6 +86,8 @@ const config = {
   // Accounts and sessions (src/auth, src/routes/auth.js).
   // How long a login lasts before the user has to sign in again.
   sessionTtlHours: parseInt(process.env.SESSION_TTL_HOURS || "168", 10), // 7 days
+  signatureReviewerUsernames: (process.env.SIGNATURE_REVIEWER_USERNAMES || "")
+    .split(",").map(name => name.trim().toLowerCase()).filter(Boolean),
   // Mark the session cookie Secure (HTTPS only). Leave false for local
   // http://localhost development; set true once the site is served over HTTPS.
   cookieSecure: ["1", "true", "yes"].includes(String(process.env.COOKIE_SECURE || "").toLowerCase()),

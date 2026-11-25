@@ -2,6 +2,7 @@
 
 const store = require("../store/sampleStore");
 const { stages: defaultStages } = require("./stages");
+const { learnFromScan } = require("../signatures/learn");
 
 /**
  * Run every applicable stage for one sample, recording a `results` row per
@@ -21,6 +22,7 @@ async function runPipeline(sampleId, stages = defaultStages) {
   await store.deleteRunningResults(sample.id);
 
   const ctx = { reports: {} };
+  const resultIds = {};
   for (const stage of stages) {
     if (!stage.appliesTo.includes(sample.submission_type)) continue;
 
@@ -28,12 +30,12 @@ async function runPipeline(sampleId, stages = defaultStages) {
     let outcome;
     try {
       const out = (await stage.run(sample, ctx)) || {};
-      ctx.reports[stage.name] = out.report ?? null;
       outcome = {
         status: "complete",
         signatureMatch: typeof out.signatureMatch === "boolean" ? Number(out.signatureMatch) : null,
         reportJson: out.report === undefined ? null : JSON.stringify(out.report),
       };
+      ctx.reports[stage.name] = out.report ?? null;
     } catch (err) {
       outcome = {
         status: "failed",
@@ -47,6 +49,13 @@ async function runPipeline(sampleId, stages = defaultStages) {
     // Outside the try: a database error here is not the stage's fault, and
     // should fail the job rather than be recorded as a stage failure.
     await store.finishResult(resultId, outcome);
+    if (outcome.status === "complete") resultIds[stage.name] = resultId;
+  }
+  try {
+    await learnFromScan(sample, ctx.reports, resultIds);
+  } catch (err) {
+    console.error("Signature candidate recording failed:", err.message);
+    throw new Error("SIGNATURE_RECORDING_FAILED: Analysis results were retained, but the signature candidate could not be saved. Check database availability and resubmit the scan.");
   }
 }
 

@@ -19,6 +19,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const config = require("./config");
+const { signatureSchema } = require("./signatures/schema");
 
 // ---- schemas -----------------------------------------------------------------
 // Same tables and columns; only the type syntax differs.
@@ -177,6 +178,7 @@ function createSqlite() {
   sqlite.pragma("foreign_keys = ON");
   sqlite.exec(SQLITE_SCHEMA);
   migrateSqlite(sqlite);
+  sqlite.exec(signatureSchema("sqlite"));
 
   const cache = new Map();
   const prepare = (sql) => {
@@ -308,6 +310,7 @@ function createPostgres() {
       await client.query("SELECT pg_advisory_lock(4398)");
       try {
         await client.query(POSTGRES_SCHEMA);
+        await client.query(signatureSchema("postgres"));
       } finally {
         await client.query("SELECT pg_advisory_unlock(4398)");
       }

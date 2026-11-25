@@ -23,6 +23,7 @@
 const config = require("../config");
 const { runAnalyzer } = require("../analyzer/runAnalyzer");
 const { getCatalog } = require("../signatures/catalog");
+const learnedSignatures = require("../store/signatureStore");
 const { detonate } = require("../stages/sandboxClient");
 const { callStage } = require("../stages/httpStage");
 const { toMlReport, checkSandboxResponse } = require("../adapters/sandboxToMl");
@@ -35,7 +36,8 @@ const signatureStage = {
   async run(sample) {
     const catalog = getCatalog();
     const match =
-      sample.submission_type === "link" ? catalog.matchUrl(sample.submitted_url) : catalog.matchHash(sample.sha256);
+      sample.submission_type === "link" ? catalog.matchUrl(sample.submitted_url) :
+        (catalog.matchHash(sample.sha256) || await learnedSignatures.matchHash(sample.sha256));
     return {
       signatureMatch: Boolean(match),
       report: {
