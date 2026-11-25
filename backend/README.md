@@ -152,6 +152,13 @@ The backend accepts analyzer contract versions `1.0.0` to `1.2.0`
 up as a failed `static_analysis` stage carrying the analyzer's own reason
 (for example `PEFormatError`), not as a failed scan.
 
+## Signature learning
+
+Remembering newly detected files and the designated-reviewer workflow are
+documented in [Signature learning](docs/signature-learning.md). This adds
+unconfirmed candidates to the database; only manual confirmation activates a
+hash signature. Configure `SIGNATURE_REVIEWER_USERNAMES` for review access.
+
 ## Tests
 
 ```bash

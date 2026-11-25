@@ -34,6 +34,24 @@ when the tab is hidden, and pauses on request failures with a Retry button.
 History refresh is manual. An absent stage is Pending during a running job or
 Not run after completion; the API does not identify why it did not run.
 
+## Signature review
+
+Reports also displays the current review status for remembered file hashes,
+separately from the original scan-time signature result. An unconfirmed finding
+is a warning, not a known-malware match. Failed candidate persistence appears as
+a job error while completed analysis remains visible.
+
+Designated reviewers get a **Signature review** sidebar link to
+`signatures.html`. The page supports status filtering, paginated findings and
+evidence, confirmation/rejection/revocation/reopening with required explanations,
+and an audit history. Selection survives refresh through `candidate_id`.
+Evidence is rendered as text and warns that sandbox run attribution is unverified.
+It uses the shared retro theme, responsive layout, and cosmetic stepped reveal.
+
+See [backend setup and capture rules](../../backend/docs/signature-learning.md)
+to configure reviewer accounts. Review permission does not grant access to other
+users' normal scan-history pages.
+
 ## Verification
 
 From the repository root:
