@@ -11,6 +11,7 @@
  */
 
 const db = require("../db");
+const learnedSignatures = require("./signatureStore");
 
 function parseJson(value) {
   if (value === null || value === undefined) return null;
@@ -85,6 +86,7 @@ async function getSampleView(id) {
     file_size: sample.file_size === null ? null : Number(sample.file_size),
     created_at: sample.created_at,
     signature_match: signature ? Boolean(signature.signature_match) : null,
+    signature_learning: await learnedSignatures.summaryForSample(sample),
     job: job
       ? {
           job_id: job.id,

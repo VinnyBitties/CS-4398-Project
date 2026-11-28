@@ -7,13 +7,14 @@
 
 const crypto = require("node:crypto");
 const db = require("../db");
+const { canReviewSignatures } = require("../auth/reviewers");
 
 function hashToken(token) {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
 function publicUser(row) {
-  return row ? { id: row.id, username: row.username, created_at: row.created_at } : null;
+  return row ? { id: row.id, username: row.username, created_at: row.created_at, can_review_signatures: canReviewSignatures(row) } : null;
 }
 
 /** Returns the new user, or null if the username is taken (case-insensitive). */

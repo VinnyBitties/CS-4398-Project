@@ -106,6 +106,13 @@ Passwords use scrypt. The HttpOnly session cookie contains a random token whose 
 
 See [.env.example](.env.example) for defaults and comments. Never commit `.env`, credentials, feeds, uploads, or databases.
 
+## Signature learning
+
+Remembering newly detected files and the designated-reviewer workflow are
+documented in [Signature learning](docs/signature-learning.md). This adds
+unconfirmed candidates to the database; only manual confirmation activates a
+hash signature. Configure `SIGNATURE_REVIEWER_USERNAMES` for review access.
+
 ## Tests
 
 ```bash

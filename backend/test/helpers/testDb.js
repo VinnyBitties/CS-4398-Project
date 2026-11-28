@@ -16,7 +16,7 @@ async function resetDb() {
   const db = require("../../src/db");
   if (db.dialect !== "postgres") return; // in-memory SQLite is already fresh
   await db.ready;
-  await db.run("TRUNCATE users, sessions, samples, results, jobs RESTART IDENTITY CASCADE");
+  await db.run("TRUNCATE signature_reviews, signature_occurrences, signature_candidates, users, sessions, samples, results, jobs RESTART IDENTITY CASCADE");
 }
 
 module.exports = { resetDb };

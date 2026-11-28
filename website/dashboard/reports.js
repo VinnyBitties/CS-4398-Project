@@ -178,7 +178,7 @@
 
     notice(ReportsData.active(sample)
       ? "Scan in progress — results update every 2 seconds."
-      : "");
+      : sample.status === "failed" ? (sample.job?.error || "The scan job failed. Completed stage results are retained below.") : "");
 
     if (ReportsData.active(sample) && !document.hidden)
       timer = setTimeout(loadDetail, 2000);
@@ -202,6 +202,16 @@
     text("signature-alert",
       `Known signature matched${vm.signatureName ? ": " + vm.signatureName : ""}. Review this finding separately from the behavioral score.`);
     $("synthetic-notice").hidden = !vm.synthetic;
+    const learning = sample.signature_learning;
+    const learningLabels = {
+      pending: "Previously flagged—unconfirmed. This is not a confirmed malware signature.",
+      confirmed: "Reviewer-confirmed signature. Identical files will match on subsequent scans.",
+      rejected: "The finding was rejected by a reviewer. This is not a safety guarantee.",
+      revoked: "The learned signature was revoked and no longer produces a match.",
+    };
+    $("signature-learning").hidden = !learning || !Object.hasOwn(learningLabels, learning.status);
+    text("learning-status", learning ? (learningLabels[learning.status] || "Unavailable") : "");
+    text("learning-context", learning ? `${learning.contributed ? "This scan contributed evidence." : "This file hash has an existing review record."} Current review status; the original scan-time signature result above is unchanged.` : "");
 
     $("stage-list").replaceChildren(...vm.stages.map(stage => {
       const li = element("li");

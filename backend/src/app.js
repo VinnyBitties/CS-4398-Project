@@ -6,6 +6,7 @@ const config = require("./config");
 const healthRoutes = require("./routes/health");
 const authRoutes = require("./routes/auth");
 const sampleRoutes = require("./routes/samples");
+const signatureRoutes = require("./routes/signatures");
 const { loadUser } = require("./auth/session");
 const { cors } = require("./middleware/cors");
 
@@ -20,6 +21,7 @@ function createApp() {
   app.use("/api", healthRoutes);
   app.use("/api", authRoutes);
   app.use("/api", sampleRoutes);
+  app.use("/api", signatureRoutes);
 
   // Serve the dashboard pages from the same origin as the API, so the
   // session cookie is sent without any CORS setup: http://localhost:3000/
