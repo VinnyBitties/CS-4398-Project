@@ -13,6 +13,8 @@
 const db = require("../db");
 const learnedSignatures = require("./signatureStore");
 
+const { computeVerdict } = require("../pipeline/verdict");
+
 function parseJson(value) {
   if (value === null || value === undefined) return null;
   if (typeof value === "object") return value; // PostgreSQL JSONB arrives parsed
@@ -76,7 +78,7 @@ async function getSampleView(id) {
   const [job, results] = await Promise.all([latestJobForSample(sample.id), resultsForSample(sample.id)]);
   const signature = results.find((r) => r.stage === "signature" && r.status === "complete");
 
-  return {
+  const view = {
     sample_id: sample.id,
     submission_type: sample.submission_type,
     status: job ? job.status : "completed", // rows from before the queue existed have no job
@@ -107,6 +109,9 @@ async function getSampleView(id) {
       created_at: r.created_at,
     })),
   };
+  // Null while queued/running. See src/pipeline/verdict.js for the rules.
+  view.verdict = computeVerdict(view);
+  return view;
 }
 
 /** Scan history for one user, or for guests when userId is null. */

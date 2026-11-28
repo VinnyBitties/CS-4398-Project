@@ -42,6 +42,11 @@ queue, pipeline orchestration, and historical scan records (FR01, FR02, FR08).
       4). `POST /api/links` validates, stores and signature-checks a URL
       without fetching it. Rendering the page is the sandbox stage's job.
 - [x] [backend-09] Scan history listing (FR08): `GET /api/samples` with paging.
+- [x] [backend-10] Overall verdict: every sample carries `verdict`
+      (`malicious`/`suspicious`/`clean`/`unknown`, with reasons per stage),
+      computed from the finished stages by `src/pipeline/verdict.js`. Rules
+      in `docs/api-contract.md` ("The verdict"); still to be confirmed with
+      the dashboard and ML teams.
 - [x] [backend-07] Validate upload type and return useful errors for unsupported
       files. `POST /api/samples` returns structured error codes
       (`missing_file`, `upload_rejected`, ...) rather than a bare 500; analyzer

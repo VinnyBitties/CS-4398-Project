@@ -37,6 +37,7 @@ Every route that returns a submission returns this one shape.
 | `signature_match` | boolean \| null | **Null until the signature stage finishes.** `true` = known-bad hash, domain or URL. |
 | `job` | object \| null | `job_id`, `status`, `attempts`, `error`, `queued_at`, `started_at`, `finished_at`. |
 | `results` | array | One entry per stage that has started, in pipeline order. |
+| `verdict` | object \| null | The overall result to show. **Null while `status` is `queued` or `running`.** See "The verdict" below. |
 
 Each `results[]` entry:
 
@@ -48,6 +49,38 @@ Each `results[]` entry:
 | `report` | object \| null | The stage's full output. Shape depends on the stage. |
 | `error` | object \| null | When `failed`: `{ code, message, details }`. |
 | `created_at` | string | When the stage started. |
+
+### The verdict
+
+`verdict` combines the finished stages into one answer, computed by the
+backend each time the sample is read (`src/pipeline/verdict.js`):
+
+```json
+{
+  "level": "suspicious",
+  "reasons": [
+    { "stage": "content_analysis", "level": "suspicious", "summary": "high-severity findings: Downloads and runs code" }
+  ],
+  "checked": ["signature", "file_type", "content_analysis"],
+  "unavailable": []
+}
+```
+
+| `level` | Meaning |
+|---|---|
+| `malicious` | A known-bad signal: signature catalog match, hash reputation match (`static_analysis.hash_reputation`), or the **trained** behavioral classifier flagged it. |
+| `suspicious` | A heuristic signal: YARA match, medium/high `content_analysis` findings, a file whose content doesn't match its extension, the heuristic behavioral scorer, or a behavioral `risk_level` of `high`/`critical`. |
+| `clean` | Nothing flagged **and** at least one stage that actually looks for malicious content completed (content analysis, YARA, hash reputation, behavioral ML). |
+| `unknown` | Nothing flagged, but nothing could clear it either. A signature miss alone gives `unknown`: the catalog is tiny. So does a PE scanned only by the mock analyzer. |
+
+The worst level wins. `reasons[]` is worst first; show `reasons[0].summary`
+next to the level and the rest on demand. For `unknown`, `reasons` holds one
+entry with `stage: null` explaining why. `checked[]` lists stages that
+completed and were considered; `unavailable[]` lists stages that failed (so
+the dashboard can say e.g. "sandbox unavailable"). The `llm` stage is
+explanation, not evidence, and is never counted. There is no numeric score:
+no stage produces a calibrated one yet except `behavioral_ml`, whose
+`risk_score` appears in its reason text.
 
 ### Stages
 
@@ -259,9 +292,9 @@ completed stage results.
    `POST /scans`; this implementation uses `/api/samples` and `/api/links`.
    Renaming is a one-line change on the backend. Which does the dashboard
    want?
-2. **Overall verdict.** There is no single "malicious / suspicious / clean"
-   field or score yet, only `signature_match` plus per-stage reports. Who
-   computes the verdict the dashboard shows, and from which stages?
+2. **Overall verdict.** Drafted by the backend (see "The verdict"). The
+   dashboard team should confirm the four levels and the rules, and the ML
+   team whether a heuristic `malicious: true` should stay `suspicious`.
 3. **Authentication.** Accounts and sessions exist (see "Accounts and
    login"), but signing in is optional. Should scanning require an account
    once the demo is shared beyond localhost?
@@ -270,4 +303,6 @@ completed stage results.
 5. **Progress updates.** Polling only. Is that enough, or does the dashboard
    want server-sent events?
 6. **Signature match and later stages.** A signature match does not stop the
-   pipeline; later stages still run. Should a known-bad hash short-circuit?
+   pipeline; later stages still run. The verdict is already `malicious` as
+   soon as the scan finishes, so short-circuiting would only save time
+   (skipping the sandbox). Should a known-bad hash short-circuit?
