@@ -5,3 +5,4 @@ sandbox_uploads/
 ML/models/
 ML/.venv-runtime/
 ML training data/content-static/
+ML training data/pe-holdout/

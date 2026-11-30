@@ -119,6 +119,23 @@ PYTHONPATH=ML ML/.venv-runtime/bin/python ML/train_static.py \
   --records "ML training data/content-static/train.json" --out-dir ML/models
 ```
 
+Prepare the local 600-file, hash-disjoint PE holdout from the existing Thcrull
+dataset revision, then run the project's static analyzer over each selected
+file. The downloader reads the benign bundles and password-protected malware
+archives without executing samples; `7z` is required for the latter. These
+artifacts are ignored by Git because they contain real malware samples:
+
+```bash
+python3 ML/download_pe_subset.py --dry-run
+python3 ML/download_pe_subset.py
+PYTHONPATH=ML ML/.venv-runtime/bin/python ML/prepare_pe_evaluation.py
+```
+
+This selects 100 benign and 100 malicious validation samples, plus 200 of each
+for test, excluding hashes and archive paths in the existing development and
+historical-test manifests. It is a same-source holdout, not external or
+family-independent validation.
+
 Evaluate PE models with distinct, labeled validation and test JSON arrays in
 the same record shape accepted by `train_static.py` (`modality: "pe"`, integer
 `label`, and a PE analyzer `report`). Threshold selection uses validation data;
@@ -138,6 +155,18 @@ The current PE handoff's historical-test partition has already informed
 development and must not be presented as a fresh independent evaluation. The
 PE labels are unverified publisher-source categories; a zero SHA overlap does
 not establish malware-family independence or label correctness.
+
+The November 30, 2026 same-source PE holdout contained 100 benign and 100
+malicious validation records, plus 200 benign and 200 malicious test records.
+The 0.5 validation-selected threshold produced 78.5% validation accuracy. On
+test it produced 65.8% accuracy, 0.734 ROC-AUC, 85.0% malicious recall, and
+61.4% malicious precision. The test confusion matrix was 93 true negatives,
+107 false positives, 30 false negatives, and 170 true positives. SHA-256
+overlap was zero across the 287 training, 200 validation, and 400 test records.
+Labels remain source-derived and unverified, and no family grouping was
+available; treat these as diagnostic same-source results, not an external
+effectiveness claim. The local metrics and reports are in the ignored
+`ML training data/pe-holdout/` directory.
 
 If the processed Office records are missing, build them from the downloaded
 labeled archive (the ZIP is read in place; samples are not executed or
@@ -206,9 +235,8 @@ Fresh 2026-11-19 results appear in [Prototype Status](../prototype-status.md#ver
 - Office `.xls` detection is weak and family-independent validation is unavailable.
 - No held-out-family result.
 - No feature-importance export or calibration workflow.
-- PE threshold selection and held-out evaluation require separately prepared
-  labeled partitions; the new `evaluate_pe_static.py` provides the evaluation
-  path but does not create independent data or verify labels.
+- PE evaluation currently covers a SHA-disjoint subset from the same source as
+  training; no independent external or family-held-out PE evaluation exists.
 - Random record splitting cannot establish independence between related real samples/families.
 - Live behavioral input depends on a sandbox whose transfer/export/containment path is unverified.
 
