@@ -2,7 +2,7 @@
 
 ## Document purpose
 
-This document separates the approved Sentinel capstone baseline from the implementation present in `dev-branch` on 2026-11-19. Source, executable configuration, schemas, and tests take precedence over older planning prose. [Prototype Status](prototype-status.md) carries the detailed evidence and current verification record.
+This document summarizes the Sentinel capstone implementation as of 2026-11-29. Source, executable configuration, schemas, and current results take precedence over older planning prose. [Prototype Status](prototype-status.md) carries requirement-level status and known qualifications.
 
 ## Purpose and research scope
 
@@ -18,11 +18,11 @@ The branch provides a runnable local web/backend prototype with optional account
 
 Additional source is present but not a complete verified layered deployment:
 
-- Static ML is not a registered backend stage.
+- Static ML is registered after static evidence and has separate PE and non-PE model paths. Local artifacts are not committed; Office `.xls` performance is weak and PE generalization still needs fuller evaluation.
 - The behavioral ML tooling has a reproducible synthetic workflow and end-to-end saved-model test, but no real dataset or model artifact is committed.
 - `dynamic_telemetry/api.py` expresses a KVM/QEMU/Sysmon detonation service, but sample transfer, EVTX export, containment, reset, and live operation are not verified.
 - The LLM component can perform demo indicator lookup and optionally call Groq model `openai/gpt-oss-20b`; it does not implement ATT&CK mapping or evidence citations.
-- The dashboard shows history, behavioral summaries, stage state, and detailed PE evidence; content-analysis and LLM output lack equivalent complete viewers.
+- The dashboard shows history, static ML scores, behavioral summaries, stage state, and detailed PE evidence; some content-analysis and LLM detail views remain incomplete.
 
 ## Planned analysis flow
 
@@ -34,7 +34,7 @@ Additional source is present but not a complete verified layered deployment:
 6. Generate an evidence-grounded explanation and MITRE ATT&CK mapping.
 7. Present scores, behavior, and reports in one dashboard and retain history for evaluation.
 
-This remains the target architecture. The current implementation adds multi-format static routing before the planned PE/static-ML path. Score combination, short-circuit policy, and the complete evaluation protocol are not defined.
+This remains the target layered architecture. PE and content static ML are integrated before optional detonation. Score combination, short-circuit policy, and the complete evaluation protocol are not defined.
 
 ## Functional requirements
 
@@ -42,11 +42,11 @@ This remains the target architecture. The current implementation adds multi-form
 | --- | --- | --- | --- |
 | FR01 | Accept files through web upload or API. | Implemented | Dashboard and `POST /api/samples` accept multi-format uploads; `file_type` identifies bytes after storage. |
 | FR02 | Query file hashes against a known signature database. | Partial | Local safe-demo catalog, optional bulk list, analyzer reputation cache, and optional YARA exist; no production feed is selected. |
-| FR03 | Compute a static ML malicious-probability score. | Planned/not present | No static feature pipeline, dataset, artifact, or `static_ml` stage exists. Behavioral ML does not satisfy this requirement. |
+| FR03 | Compute a static ML malicious-probability score. | Partial | Separate PE and content feature schemas, trainers, joblib predictors, backend stage, and dashboard score display exist; local artifacts and validation remain limited. |
 | FR04 | Detonate unknown binaries in an isolated sandbox. | Partial | Client, pipeline stage, FastAPI/KVM/QEMU/Sysmon source, and mock tests exist; live operation and isolation are unverified. |
 | FR05 | Compute a behavioral ML risk score. | Partial | Parser, heuristic, synthetic data/training workflow, HTTP service, backend adapter, and tests exist; no real artifact and no verified live sandbox input. |
 | FR06 | Generate an LLM report mapped to MITRE ATT&CK tactics. | Partial | Bounded evidence, demo intelligence, and optional Groq explanation exist; ATT&CK mapping and citations do not. |
-| FR07 | Display scores, telemetry, and reports in one dashboard. | Partial | History, behavioral summaries, stage state, and PE detail are connected; content-analysis and LLM views remain incomplete. |
+| FR07 | Display scores, telemetry, and reports in one dashboard. | Partial | History, static ML scores, behavioral summaries, stage state, and PE detail are connected; some content-analysis and LLM views remain incomplete. |
 | FR08 | Log scan history for benchmarking and validation. | Implemented | Database records, stage results, account/guest scoping, paged API, and connected history UI exist; benchmark export is absent. |
 
 ## Quality requirements
@@ -66,7 +66,7 @@ This remains the target architecture. The current implementation adds multi-form
 | Signature analysis | SHA-256 lookup and YARA matching. | Local backend catalog plus optional analyzer reputation/YARA; production feed not selected. |
 | File routing/content analysis | Identify content and gather non-PE static evidence. | Default `file_type`/`content_analysis` stages cover bounded multi-format evidence. |
 | Static PE extraction | Headers, sections, entropy, imports, APIs, strings, and resources. | Implemented in `malware_detection/` with schema 1.2.0; opt-in behind backend routing. |
-| Static ML | Train, validate, and score before execution. | Not implemented or integrated. |
+| Static ML | Train, validate, and score before execution. | Separate PE/non-PE paths integrated; Office model trained from local labeled corpus; `.xls` recall and family-independent evaluation remain weak. |
 | Dynamic sandbox | Isolated execution, snapshots, and guest instrumentation. | Service source and client present; working transfer/export/containment not verified. |
 | Runtime telemetry | Processes, registry, files, network, and API behavior. | Sysmon EVTX parser and adapters present; no verified live collection result. |
 | Behavioral ML | Parse telemetry, train/validate, and score behavior. | Synthetic workflow, parser, heuristic, models, thresholding, inference, evaluation, and tests present; no real artifact/data. |

@@ -92,12 +92,76 @@
 
 #scan-message {
 	min-height: 20px;
-	margin-bottom: 6px;
-	font-weight: bold;
+	margin-bottom: 14px;
+	font-weight: normal;
 }
 
 #scan-message.error {
 	color: #b00020;
+	font-weight: bold;
+}
+
+.scan-summary-card {
+	padding: 14px 16px;
+	border: 1px solid #cbd5c7;
+	border-radius: 10px;
+	background: #fff8;
+	color: #27352c;
+}
+
+.scan-summary-card h3 {
+	margin: 0 0 10px;
+	font-size: 1.05rem;
+}
+
+.scan-summary-list {
+	margin: 0;
+}
+
+.scan-summary-row {
+	display: grid;
+	grid-template-columns: minmax(120px, 155px) minmax(0, 1fr);
+	gap: 8px 14px;
+	padding: 9px 0;
+	border-top: 1px solid #e1e8de;
+}
+
+.scan-summary-row dt {
+	font-weight: 700;
+}
+
+.scan-summary-row dd {
+	min-width: 0;
+	margin: 0;
+	line-height: 1.5;
+}
+
+.scan-finding-list {
+	margin: 5px 0 0;
+	padding-left: 20px;
+}
+
+.scan-finding-list li + li {
+	margin-top: 4px;
+}
+
+.scan-score-value {
+	display: block;
+	font-size: 1.05rem;
+}
+
+.scan-summary-meta {
+	display: block;
+	margin-top: 3px;
+	color: #58665b;
+	font-size: 0.88rem;
+}
+
+@media (max-width: 520px) {
+	.scan-summary-row {
+		grid-template-columns: 1fr;
+		gap: 3px;
+	}
 }
 
 .scan-again-container {

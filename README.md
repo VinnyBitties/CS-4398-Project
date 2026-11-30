@@ -2,7 +2,7 @@
 
 Sentinel is a CS 4398 malware-analysis research prototype. It accepts files or URLs, records each scan, runs the analysis stages enabled for that submission, and exposes progress and stored evidence through an Express API and browser dashboard.
 
-This documentation describes `dev-branch` as of 2026-11-19. Sentinel is not a production antivirus, EDR, or validated malware sandbox.
+Sentinel is a CS 4398 malware-analysis research prototype, not a production antivirus, EDR, or validated malware sandbox.
 
 > **Safety warning:** Do not execute real malware with this repository. Use inert fixtures only. Although `dynamic_telemetry/` now contains sandbox-service source, sample transfer, EVTX export, network isolation, reset behavior, cleanup, and live containment have not been independently verified.
 
@@ -10,10 +10,11 @@ This documentation describes `dev-branch` as of 2026-11-19. Sentinel is not a pr
 
 | Area | Status | Current capability |
 | --- | --- | --- |
-| Frontend dashboard | Partial | Account or guest access, multi-format upload and URL submission, progress, paged scan history, behavioral summaries, and detailed PE evidence. Content-analysis and LLM reports do not yet have equivalent full viewers. |
-| Backend API and orchestration | Partial | Sessions, uploads, SQLite/PostgreSQL storage, jobs, signatures, byte-based file routing, PE/content analysis, and optional sandbox, behavioral-ML, and LLM stages. Static ML is absent. |
-| Static PE detection | Implemented | Bounded PE metadata, imports, sections, entropy, strings, resources, optional offline reputation and YARA, and report schema 1.2.0. The real analyzer is opt-in. |
+| Frontend dashboard | Partial | Account or guest access, multi-format upload and URL submission, progress, paged history, static ML scores, behavioral summaries, and detailed PE evidence. |
+| Backend API and orchestration | Partial | Sessions, uploads, SQLite/PostgreSQL storage, jobs, signatures, byte-based routing, PE/content analysis, PE and non-PE static ML, and optional sandbox, behavioral-ML, and LLM stages. |
+| Static PE detection | Implemented | Bounded PE metadata, imports, sections, entropy, strings, resources, optional offline reputation and YARA, and report schema 1.2.0. The code falls back to a mock unless the real analyzer is configured. |
 | Non-PE content analysis | Implemented | Detects file content and inspects Office, PDF, scripts, source, archives, shortcuts, and web formats for bounded static evidence. |
+| Static machine learning | Partial | Separate PE and content-analysis joblib models are trained locally and integrated with the scan pipeline. The Office model needs stronger validation, especially for `.xls`; artifacts are not committed. |
 | Behavioral machine learning | Partial | Heuristic scoring plus a reproducible synthetic-data, split, training, threshold, evaluation, artifact-metadata, CLI, and HTTP workflow. No real dataset or trained artifact is committed. |
 | Dynamic analysis | Partial, not safety-verified | FastAPI/KVM/QEMU/Sysmon source and backend integration are present; live detonation, transfer, telemetry export, and containment are unverified. |
 | LLM and threat intelligence | Partial | Demo indicator lookup plus an optional Groq explanation using `openai/gpt-oss-20b`; no MITRE ATT&CK mapping, citations, or production intelligence feed. |
@@ -26,11 +27,12 @@ For a file submission, the default pipeline is:
 
 1. `signature` checks the file SHA-256 against the local demonstration catalog.
 2. `file_type` identifies content from bytes rather than trusting the extension.
-3. PE/DOS files use `static_analysis`; recognized non-PE files use `content_analysis`. Unknown classifications run both `static_analysis` and `content_analysis` because they satisfy both current stage predicates.
-4. When `SANDBOX_URL` is configured, `sandbox` runs and its usable telemetry is sent to `behavioral_ml`.
-5. When `LLM_DIR` is configured, `llm` runs last over bounded earlier-stage evidence and indicators.
+3. PE/DOS files use `static_analysis`; recognized non-PE files use `content_analysis`. Unknown classifications run both evidence stages.
+4. `static_ml` scores the applicable PE or content report when its matching local model artifact is available.
+5. When `SANDBOX_URL` is configured, `sandbox` runs and its usable telemetry is sent to `behavioral_ml`.
+6. When `LLM_DIR` is configured, `llm` runs last over bounded earlier-stage evidence and indicators.
 
-URL submissions currently use `signature` and, when configured, `llm`; the backend does not fetch submitted URLs. `static_ml` is not registered in the pipeline.
+URL submissions currently use `signature` and, when configured, `llm`; the backend does not fetch submitted URLs. The static ML artifacts and processed Office records are local, ignored files, so a fresh checkout must recreate or receive them.
 
 The dashboard polls stored scan state, loads paged history through `GET /api/samples`, and opens a selected result with `sample_id`. A failed optional stage remains visible without erasing earlier evidence.
 
@@ -40,11 +42,24 @@ The dashboard polls stored scan state, loads paged history through `GET /api/sam
 
 - Node.js 22 LTS and npm.
 - Python 3 for the default file-type/content analyzer and mock PE analyzer.
-- Optional isolated Python environments for PE analysis, ML, LLM, or dynamic-service dependencies.
+- Python 3.12 for PE analysis and static ML.
 
 ### Run the default local prototype
 
-With Python 3, Node.js 22 LTS, and npm installed, start the project from the repository root:
+Create the local Python runtime and install the analyzer/model dependencies:
+
+```bash
+python3 -m venv ML/.venv-runtime
+ML/.venv-runtime/bin/python -m pip install -r requirements.txt -r malware_detection/requirements.txt -r backend/scripts/requirements-content.txt
+```
+
+The PE and Office joblib artifacts are stored locally under `ML/models/`. The
+PE model trains from the tracked development handoff; the content model trains
+from the ignored `ML training data/content-static/train.json` corpus. If that
+corpus is absent, rebuild it from the downloaded labeled Office ZIP with
+`ML/prepare_content_corpus.py` as described in the machine-learning guide.
+
+With the Python runtime, Node.js 22 LTS, and npm installed, start the project from the repository root:
 
 ```bash
 python3 start_project.py
@@ -72,26 +87,11 @@ curl -H "Content-Type: application/json" \
 curl "http://localhost:3000/api/samples?limit=20&offset=0"
 ```
 
-The default file path uses `backend/scripts/mock_analyze.py` for PE-shaped output and `backend/scripts/content_analyze.py` for file identification and non-PE evidence. Catalog matches and content findings demonstrate orchestration; they are not production threat verdicts.
+The example configuration uses `malware_detection/analyze.py` for PE evidence and `backend/scripts/content_analyze.py` for file identification and non-PE evidence. Static ML runs only when the matching local model artifact exists. Catalog matches, analyzer findings, and model scores are research evidence, not production threat verdicts.
 
 ## Optional analysis paths
 
-### Real PE analyzer
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r malware_detection/requirements.txt
-```
-
-In `backend/.env`:
-
-```dotenv
-PYTHON_PATH=../.venv/bin/python
-ANALYZER_SCRIPT_PATH=../malware_detection/analyze.py
-```
-
-The `file_type` stage routes recognized non-PE files to `content_analysis`, while the PE analyzer is invoked for PE/DOS or unknown fallback input. Unknown classifications run both `static_analysis` and `content_analysis`. Windows users should set `PYTHON_PATH` to the virtual environment's `python.exe`.
+The `file_type` stage routes recognized non-PE files to `content_analysis`, while the PE analyzer runs for PE/DOS or unknown fallback input. Unknown classifications run both evidence stages. Windows users should set `PYTHON_PATH` to `ML/.venv-runtime/Scripts/python.exe`.
 
 ### Richer content analysis
 
@@ -122,7 +122,7 @@ The repository includes documentation integrity, contribution-tracker, backend, 
 ```text
 backend/                  Express API, persistence, queue, pipeline, auth, adapters
 malware_detection/        Static PE evidence, reputation, YARA, schema and tools
-ML/                       Behavioral data, training, inference and evaluation workflow
+ML/                       Behavioral and static ML training, inference and evaluation
 dynamic_telemetry/        Environment-specific KVM/QEMU/Sysmon service prototype
 llm-threat-intelligence/  Demo intelligence and optional Groq explanation
 website/                  Login, scan center, history, and report views

@@ -16,6 +16,9 @@ flowchart LR
     Pipeline --> Catalog[Signature catalog]
     Pipeline --> Content[File type and content analyzer]
     Pipeline --> PE[Mock or real PE analyzer]
+    Pipeline --> StaticML[PE or content static ML]
+    PE --> StaticML
+    Content --> StaticML
     Pipeline -. SANDBOX_URL .-> Sandbox[dynamic_telemetry FastAPI service]
     Sandbox -. normalized telemetry .-> Behavioral[Behavioral ML HTTP service]
     Pipeline -. LLM_DIR .-> Bridge[Python LLM bridge]
@@ -70,7 +73,7 @@ Actual ordering and gates are defined in `backend/src/pipeline/stages.js`.
 | 2 | `file_type` | File | Default; disabled with empty `CONTENT_ANALYZER_PATH` | Identifies bytes and reports category, format, extension mismatch, warnings, and risk summary. |
 | 3a | `static_analysis` | File | PE/DOS, unknown category, or failed/disabled `file_type` | Mock PE report by default; real `malware_detection/analyze.py` by configuration. |
 | 3b | `content_analysis` | File | Every detected non-PE format, including unknown | Bounded static evidence for Office, PDF, scripts, source, archives, shortcuts, web, and generic binaries. |
-| — | `static_ml` | Intended file path | Not registered | FR03 remains planned/not present. |
+| 3c | `static_ml` | File | Always registered after static evidence | Separate PE/content joblib model; missing artifacts return unavailable. |
 | 4 | `sandbox` | File | `SANDBOX_URL` | Backend multipart client plus `dynamic_telemetry/api.py` service source; live environment unverified. |
 | 5 | `behavioral_ml` | File | Added with sandbox | Maps usable sandbox output and calls `BEHAVIORAL_ML_URL`. |
 | 6 | `llm` | File, link | `LLM_DIR` | Demo indicator lookup, evidence prompt, and optional Groq explanation. |
@@ -84,7 +87,8 @@ Stages with `shouldRun()` that do not apply create no result row. A stage except
 | Browser API | `website/` | `backend/src/routes/` | Multipart/JSON plus cookie auth; [API contract](../backend/docs/api-contract.md). |
 | Persistence | Backend stores/routes/queue | SQLite or PostgreSQL adapter | Shared logical schema in `backend/src/db.js`. |
 | File detection/content evidence | `backend/scripts/content_analyze.py` | Pipeline/dashboard/LLM | JSON stdin/stdout through `runPythonJson`; analyzer version 1.0.0. |
-| PE evidence | Mock or `malware_detection/analyze.py` | Backend, dashboard, future static ML | One JSON stdout object; schema 1.0.0–1.2.0 accepted. |
+| PE evidence | `malware_detection/analyze.py` | Backend, dashboard, PE static ML | One JSON stdout object; schema 1.0.0–1.2.0 accepted. |
+| Static ML | `ML/static_predict.py` | Backend pipeline and reports dashboard | JSON stdin/stdout; separate `pe-static-v1` and `content-analysis-static-v3` joblib artifacts. |
 | Sandbox | `dynamic_telemetry/api.py` | `sandboxClient.js` | Multipart `/detonate`; source contract exists, live transfer/export not verified. |
 | Sandbox-to-ML | Sandbox report | `sandboxToMl.js`, then ML HTTP service | Validates telemetry and normalizes known field variants. |
 | Behavioral inference | `ML/predict.py --serve` | Backend HTTP stage | POST JSON; risk/anomaly/evidence plus schema and artifact metadata. |
@@ -95,17 +99,17 @@ Stages with `shouldRun()` that do not apply create no result row. A stage except
 
 `file_type` reads a bounded capture and identifies content from magic bytes, container structure, or text/extension heuristics. A misleading extension can produce warnings but does not control routing.
 
-Recognized PE/DOS formats go to the PE analyzer. Recognized non-PE content goes to `content_analysis`, which gathers format-specific evidence without executing the file. Unknown classifications run both `static_analysis` and `content_analysis`: the former preserves the legacy fallback and the latter analyzes every detected non-PE format. Optional packages add macro-source and 7z/RAR/ISO inspection; absence of those packages is reported as reduced coverage rather than a benign result.
+Recognized PE/DOS formats go to the PE analyzer. Recognized non-PE content goes to `content_analysis`, which gathers format-specific evidence without executing the file. Unknown classifications run both evidence stages. `static_ml` follows and selects the PE or content model from the available reports; absent or incompatible models return unavailable instead of benign. Optional packages add macro-source and 7z/RAR/ISO inspection; absence of those packages is reported as reduced coverage rather than a benign result.
 
 ## Dashboard rendering boundary
 
 The reports page separates stored results from display logic:
 
-- `reports-data.js` normalizes behavioral counts, risk/anomaly state, signature state, and stage summaries for browser and Node tests.
+- `reports-data.js` normalizes static scores, behavioral counts, risk/anomaly state, signature state, and stage summaries for browser and Node use.
 - `reports.js` owns history, selection, polling, retry, and DOM updates.
 - `static-evidence.js` renders full PE contract evidence when present.
 
-The generic stage list currently names signature, static analysis, static ML, sandbox, behavioral ML, and LLM; it omits `file_type` and `content_analysis`. Home shows content findings, but the reports page has no equivalent detailed content-analysis or LLM viewer.
+The reports page lists signature, file-type detection, static/content analysis, static ML, sandbox, behavioral ML, and LLM stages. It renders the static score and detailed PE evidence; a full content-analysis and LLM detail viewer remains incomplete.
 
 ## Data and persistence
 

@@ -23,7 +23,7 @@ Status statements describe `dev-branch` as of 2026-11-19. Start with the artifac
 | Frontend | [Frontend component](components/frontend.md) | `website/dashboard/README.md`; backend API contract | Partial |
 | Backend | [Backend component](components/backend.md) | [Backend README](../backend/README.md), [API contract](../backend/docs/api-contract.md), [database notes](../backend/docs/azure-database.md) | Partial |
 | Malware detection | [Malware-detection component](components/malware-detection.md) | [Analyzer README](../malware_detection/README.md), [report contract](../malware_detection/REPORT_CONTRACT.md), [integration guide](../malware_detection/INTEGRATION.md), [reputation guide](../malware_detection/REPUTATION.md) | Implemented |
-| Machine learning | [Machine-learning component](components/machine-learning.md) | [Synthetic workflow](../ML/SYNTHETIC_DATA.md); `ML/` source/tests | Partial |
+| Machine learning | [Machine-learning component](components/machine-learning.md) | [Synthetic workflow](../ML/SYNTHETIC_DATA.md); static trainers/evaluator and `ML/` source | Partial |
 | Dynamic analysis | [Dynamic-analysis component](components/dynamic-analysis.md) | [Dynamic service README](../dynamic_telemetry/README.md), `dynamic_telemetry/api.py`, backend client/adapter | Partial; live safety/operation not verified |
 | LLM/threat intelligence | [LLM/threat-intelligence component](components/llm-threat-intelligence.md) | [Component README](../llm-threat-intelligence/README.md), [status](../llm-threat-intelligence/STATUS.md), backend adapter/bridge | Partial; ATT&CK mapping absent |
 
@@ -32,7 +32,7 @@ Status statements describe `dev-branch` as of 2026-11-19. Start with the artifac
 | Artifact | Purpose | Consumers |
 | --- | --- | --- |
 | [Backend API contract](../backend/docs/api-contract.md) | Routes, request/response shapes, stages, errors, authentication | Frontend and integration |
-| [Static analyzer report contract](../malware_detection/REPORT_CONTRACT.md) | PE report semantics and versioning | Backend, dashboard, future static ML, reporting |
+| [Static analyzer report contract](../malware_detection/REPORT_CONTRACT.md) | PE report semantics and versioning | Backend, dashboard, PE static ML, reporting |
 | [Static analyzer JSON Schema](../malware_detection/output_schema.json) | Machine validation for report 1.2.0 | Analyzer tests and consumers |
 | `backend/scripts/content_analyze.py` | Byte-based format identification and non-PE static evidence | Backend pipeline, Home, LLM |
 | `backend/signatures/catalog.json` | Safe demonstration indicators | Backend signature stage |

@@ -43,6 +43,16 @@ def main() -> int:
         if result.returncode:
             return result.returncode
 
+    # Reuse an already-running backend to avoid a duplicate bind on port 3000.
+    try:
+        with urllib.request.urlopen(HEALTH_URL, timeout=1) as response:
+            if response.status == 200:
+                print(f"Sentinel is already running at {URL}")
+                webbrowser.open(URL)
+                return 0
+    except (OSError, urllib.error.URLError):
+        pass
+
     print("Starting Sentinel at http://localhost:3000/ (Ctrl+C to stop)...")
     process = subprocess.Popen(npm + ["run", "dev"], cwd=BACKEND)
     try:

@@ -103,7 +103,7 @@
       "present_implementation": [
         "Express API with stable JSON errors, multipart upload handling, URL validation, authentication, SQLite or PostgreSQL persistence, and an in-process database-backed job queue.",
         "Signature and byte-based file-type detection run by default. PE/DOS uses static analysis and detected non-PE formats use content analysis. Unknown classifications run both `static_analysis` and `content_analysis`. Sandbox plus behavioral ML are enabled by SANDBOX_URL; LLM/threat intelligence is enabled by LLM_DIR.",
-        "Static ML is explicitly not present in the pipeline stage list.",
+        "Static ML runs after available static evidence and selects the PE or content model from independent report schemas.",
         "The mock PE analyzer is the default so local startup does not require pefile; non-PE content analysis uses the standard-library analyzer by default."
       ],
       "interfaces": [
@@ -122,6 +122,7 @@
         "PORT, WEBSITE_DIR, CORS_ORIGINS",
         "DATABASE_PATH or DATABASE_URL plus DATABASE_SSL and DATABASE_POOL_SIZE",
         "PYTHON_PATH, ANALYZER_SCRIPT_PATH, ANALYZER_TIMEOUT_MS, CONTENT_ANALYZER_PATH, CONTENT_ANALYZER_TIMEOUT_MS",
+        "STATIC_ML_SCRIPT_PATH, STATIC_PE_MODEL, STATIC_CONTENT_MODEL, STATIC_ML_TIMEOUT_MS",
         "UPLOAD_DIR, MAX_UPLOAD_BYTES, JOB_CONCURRENCY, WAIT_TIMEOUT_MS, WORKER_ID",
         "SIGNATURE_CATALOG_PATH and optional SIGNATURE_HASHLIST_PATH",
         "SANDBOX_URL, SANDBOX_DETONATION_SECONDS, SANDBOX_TIMEOUT_MS, BEHAVIORAL_ML_URL, BEHAVIORAL_ML_TIMEOUT_MS",
@@ -141,7 +142,7 @@
         ]
       },
       "limitations": [
-        "Static ML is not wired into the pipeline.",
+        "Static ML model artifacts are local and not committed; the Office model has weak .xls recall.",
         "The default analyzer is a mock unless ANALYZER_SCRIPT_PATH is changed.",
         "Sandbox, behavioral ML, and LLM stages are optional and require services, models, credentials, or environment setup beyond the default backend process.",
         "The in-process queue does not coordinate execution across multiple backend processes; worker ownership avoids processing another host's uploads.",
@@ -545,15 +546,19 @@
         "malware_detection",
         "backend"
       ],
-      "status": "Planned/not present",
+      "status": "Partial",
       "implementation_evidence": [
-        "malware_detection/output_schema.json",
-        "backend/src/pipeline/stages.js"
+        "ML/config.py",
+        "ML/static_features.py",
+        "ML/train_static.py",
+        "ML/static_predict.py",
+        "backend/src/pipeline/stages.js",
+        "website/dashboard/reports.js"
       ],
       "test_evidence": [
         "malware_detection/tests/test_consumers.py"
       ],
-      "gap": "No static-feature model, training dataset, model artifact, or static_ml pipeline stage exists; current ML features are behavioral."
+      "gap": "Local model artifacts are ignored by Git; Office labels are folder-derived, .xls recall is weak, and the PE model needs broader held-out evaluation."
     },
     "FR04": {
       "requirement": "Detonate unknown binaries within an isolated sandbox.",
@@ -846,7 +851,7 @@
     {
       "id": "RISK-002",
       "type": "Integration",
-      "description": "Static ML is not wired, and dynamic/LLM paths remain optional and environment-dependent.",
+      "description": "Static ML is integrated but local artifacts and quality validation are limited; dynamic/LLM paths remain optional and environment-dependent.",
       "impact": "The complete conceptual layered pipeline is not a verified default configuration.",
       "likelihood": "Certain in the default configuration.",
       "mitigation": "Present the default signature, file-type, and mock/content-analysis path honestly and track each optional integration separately.",

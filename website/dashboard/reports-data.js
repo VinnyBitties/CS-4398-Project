@@ -62,6 +62,17 @@
     const signature = report(sample, "signature");
     const signatureMatch = signature ? (signature.matched ?? sample.signature_match) : null;
     const signatureName = signature && object(signature.match) && typeof signature.match.name === "string" ? signature.match.name : null;
+    const staticReport = report(sample, "static_ml");
+    const staticMl = staticReport ? {
+      status: staticReport.status,
+      score: probability(staticReport.risk_score) ? staticReport.risk_score : null,
+      threshold: probability(staticReport.threshold) ? staticReport.threshold : null,
+      malicious: typeof staticReport.malicious === "boolean" ? staticReport.malicious : null,
+      riskLevel: typeof staticReport.risk_level === "string" ? staticReport.risk_level : null,
+      modality: typeof staticReport.modality === "string" ? staticReport.modality : null,
+      schema: typeof staticReport.feature_schema_version === "string" ? staticReport.feature_schema_version : null,
+      reason: typeof staticReport.reason === "string" ? staticReport.reason : null,
+    } : null;
     return {
       name: name(sample), active: active(sample), telemetry, risk,
       level: risk !== null && typeof ml.risk_level === "string" ? ml.risk_level : "Unavailable",
@@ -72,6 +83,7 @@
       anomalyScore: ml && typeof ml.anomaly_score === "number" && Number.isFinite(ml.anomaly_score) ? ml.anomaly_score : null,
       evidence: ml && Array.isArray(ml.evidence) ? ml.evidence.filter(value => typeof value === "string") : [],
       signatureMatch, signatureName,
+      staticMl,
       synthetic: Boolean(telemetry.source && telemetry.source.metadata && telemetry.source.metadata.synthetic === true),
       stages: STAGES.map(([key, label]) => {
         const result = stage(sample, key);

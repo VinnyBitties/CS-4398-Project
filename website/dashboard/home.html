@@ -439,34 +439,97 @@
 		}
 	}
 
-	// One line summing up what the finished stages found.
+	// Render each result as a labeled row so findings and model scores stay readable.
 	function summarize(sample) {
 		const find = (name) => sample.results.find((r) => r.stage === name && r.status === "complete");
-		const lines = [];
+		const summary = document.createElement("section");
+		summary.className = "scan-summary-card";
+		const heading = document.createElement("h3");
+		heading.textContent = "Scan summary";
+		summary.append(heading);
+		const list = document.createElement("dl");
+		list.className = "scan-summary-list";
+		summary.append(list);
+
+		function addRow(label, content, className) {
+			const row = document.createElement("div");
+			row.className = "scan-summary-row" + (className ? " " + className : "");
+			const term = document.createElement("dt");
+			term.textContent = label;
+			const detail = document.createElement("dd");
+			if (typeof content === "string") detail.textContent = content;
+			else if (content) detail.append(content);
+			row.append(term, detail);
+			list.append(row);
+		}
+
 		if (sample.signature_match === true) {
 			const sig = find("signature");
 			const match = sig && sig.report && sig.report.match;
-			lines.push("Known malicious signature matched" + (match && match.name ? " (" + match.name + ")" : "") + ".");
+			addRow("Signature", "Known malicious signature matched" + (match && match.name ? " (" + match.name + ")" : "."));
 		} else if (sample.signature_match === false) {
-			lines.push("No known signature matched.");
+			addRow("Signature", "No known signature matched.");
 		}
 		const fileType = find("file_type");
 		if (fileType && fileType.report) {
 			const ft = fileType.report;
-			lines.push("Detected type: " + ft.description + (ft.extension_mismatch ? " (does not match its " + ft.extension + " extension!)" : "") + ".");
+			addRow("Detected type", (ft.description || ft.format || "Unknown") + (ft.extension_mismatch ? " (does not match its " + ft.extension + " extension)" : ""));
 		}
 		const content = find("content_analysis");
 		if (content && content.report && Array.isArray(content.report.findings)) {
-			const top = content.report.findings.slice(0, 3).map((f) => f.description).join(" ");
-			lines.push("Static findings: " + content.report.risk_level + " risk" + (top ? ": " + top : ", nothing suspicious found."));
+			const detail = document.createElement("div");
+			const risk = document.createElement("strong");
+			risk.textContent = (content.report.risk_level || "unknown") + " risk";
+			detail.append(risk);
+			const findings = content.report.findings;
+			if (findings.length) {
+				const findingList = document.createElement("ul");
+				findingList.className = "scan-finding-list";
+				findings.slice(0, 5).forEach((finding) => {
+					const item = document.createElement("li");
+					item.textContent = finding.description || finding.id || "Finding details unavailable";
+					findingList.append(item);
+				});
+				if (findings.length > 5) {
+					const more = document.createElement("li");
+					more.textContent = (findings.length - 5) + " additional finding" + (findings.length - 5 === 1 ? "" : "s");
+					findingList.append(more);
+				}
+				detail.append(findingList);
+			} else {
+				const none = document.createElement("span");
+				none.textContent = " · No suspicious findings reported.";
+				detail.append(none);
+			}
+			addRow("Static findings", detail);
+		}
+		const staticMl = find("static_ml");
+		if (staticMl && staticMl.report) {
+			const result = staticMl.report;
+			if (typeof result.risk_score === "number") {
+				const detail = document.createElement("div");
+				const score = document.createElement("strong");
+				score.className = "scan-score-value";
+				score.textContent = (result.risk_score * 100).toFixed(1) + "% · " + (result.malicious === true ? "Flagged" : "Not flagged") + (result.risk_level ? " (" + result.risk_level + ")" : "");
+				detail.append(score);
+				const source = result.modality === "pe" ? "PE static analysis" : "non-PE content analysis";
+				const metadata = document.createElement("span");
+				metadata.className = "scan-summary-meta";
+				metadata.textContent = "Source: " + source + " · threshold " + (typeof result.threshold === "number" ? (result.threshold * 100).toFixed(0) + "%" : "unavailable") + (result.feature_schema_version ? " · schema " + result.feature_schema_version : "");
+				detail.append(metadata);
+				addRow("Static ML score", detail, "scan-ml-row");
+			} else {
+				addRow("Static ML score", "Unavailable" + (result.reason ? ": " + result.reason : ""));
+			}
 		}
 		const ml = find("behavioral_ml");
 		if (ml && ml.report) {
 			const level = ml.report.risk_level || (ml.report.malicious ? "malicious" : "benign");
 			const score = typeof ml.report.risk_score === "number" ? " (score " + ml.report.risk_score + ")" : "";
-			lines.push("Behavioral risk: " + level + score + ".");
+			addRow("Behavioral risk", level + score);
 		}
-		return lines.join(" ");
+		if (!list.children.length) addRow("Results", "No summary information was returned.");
+		return summary;
 	}
 
 	function finishScan(sample, errorText) {
@@ -481,7 +544,9 @@
 			}
 		}
 		scanMessage.className = errorText ? "error" : "";
-		scanMessage.textContent = errorText || (sample ? summarize(sample) : "");
+		scanMessage.replaceChildren();
+		if (errorText) scanMessage.textContent = errorText;
+		else if (sample) scanMessage.append(summarize(sample));
 		scanAgain.style.display = "inline-block";
 	}
 

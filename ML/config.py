@@ -18,7 +18,7 @@ FEATURE_COLUMNS = [
 # Independent schema for backend file_type/content_analysis reports. Keep this
 # separate from behavioral features: the two report sources have different
 # meaning and may be present for different files.
-STATIC_FEATURE_SCHEMA_VERSION = "content-analysis-static-v1"
+STATIC_FEATURE_SCHEMA_VERSION = "content-analysis-static-v3"
 STATIC_CATEGORY_VALUES = [
     "executable", "installer", "office", "pdf", "script", "source",
     "archive", "shortcut", "web", "unknown",
@@ -32,14 +32,35 @@ STATIC_FORMAT_VALUES = [
     "vhd", "img", "lnk", "internet_shortcut", "html", "svg", "chm", "text",
     "unknown",
 ]
-STATIC_FINDING_BUCKETS = 32
+STATIC_FINDING_IDS = [
+    "activex_controls", "dde_field", "embedded_objects", "equation_editor_object",
+    "excel4_macro_hint", "extension_mismatch", "high_entropy", "macro_autoexec",
+    "macro_parse_error", "macro_suspicious_keywords", "member_base64_blob",
+    "member_equation_editor_object", "member_extension_mismatch", "member_macro_autoexec",
+    "member_macro_suspicious_keywords", "member_pdf_auto_javascript",
+    "member_pdf_name_obfuscation", "member_unc_path_link", "ole_package",
+    "remote_ole_object", "remote_template", "risky_members", "unc_path_link", "vba_macros",
+]
 STATIC_FEATURE_COLUMNS = [
     *(f"category_{value}" for value in STATIC_CATEGORY_VALUES),
     *(f"format_{value}" for value in STATIC_FORMAT_VALUES),
-    "content_risk_none", "content_risk_low", "content_risk_medium", "content_risk_high",
     "extension_mismatch", "file_truncated", "finding_count",
     "finding_severity_low", "finding_severity_medium", "finding_severity_high",
-    *(f"finding_id_bucket_{index:02d}" for index in range(STATIC_FINDING_BUCKETS)),
+    *(f"finding_id_{finding_id}" for finding_id in STATIC_FINDING_IDS),
+    "finding_id_unknown_count",
+]
+
+# Independent schema for the malware_detection PE report.
+STATIC_PE_FEATURE_SCHEMA_VERSION = "pe-static-v1"
+STATIC_PE_ARCHITECTURES = ["x86", "x64", "ARM64", "Unknown"]
+STATIC_PE_FEATURE_COLUMNS = [
+    *(f"architecture_{value}" for value in STATIC_PE_ARCHITECTURES),
+    "pe32", "pe32_plus", "is_dll", "file_size", "section_count",
+    "section_entropy_mean", "section_entropy_max", "writable_sections",
+    "executable_sections", "writable_executable_sections", "imported_dll_count",
+    "imported_api_count", "delay_imported_dll_count", "delay_imported_api_count",
+    "string_count", "parser_warning_count", "yara_completed", "yara_match_count",
+    "reputation_available", "reputation_match",
 ]
 
 DEFAULT_MALICIOUS_THRESHOLD = 0.5
