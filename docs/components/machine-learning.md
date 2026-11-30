@@ -27,6 +27,9 @@ The behavioral workflow's synthetic records are not malware-detection evidence. 
 | `ML/static_predict.py` | Selects the PE or content model for each report |
 | `ML/prepare_content_corpus.py` | Builds deduplicated content records from the labeled Office archive |
 | `ML/evaluate_static.py` | Validation threshold selection and held-out, per-format evaluation |
+| `ML/download_pe_refinement_subset.py` | Selects a fresh PortableApps-focused PE evaluation cohort |
+| `ML/build_pe_refinement_training.py` | Adds prior PortableApps validation records to an experimental PE train set |
+| `ML/evaluate_pe_static.py` | Validation threshold selection, PE test metrics, and SHA overlap audit |
 
 Exact commands and cautions are in [ML/SYNTHETIC_DATA.md](../../ML/SYNTHETIC_DATA.md).
 
@@ -163,10 +166,62 @@ test it produced 65.8% accuracy, 0.734 ROC-AUC, 85.0% malicious recall, and
 61.4% malicious precision. The test confusion matrix was 93 true negatives,
 107 false positives, 30 false negatives, and 170 true positives. SHA-256
 overlap was zero across the 287 training, 200 validation, and 400 test records.
+Validation error review found 24 of 27 benign false positives among the 30
+PortableApps records (80%); there were no false positives among 13
+Benign-NET-netwindows or 28 PortableAppsInstallers records, and three among 29
+SysinternalsSuite records. The PE development handoff contains no
+PortableApps records, pointing to a benign-source coverage gap to address
+before threshold changes.
 Labels remain source-derived and unverified, and no family grouping was
 available; treat these as diagnostic same-source results, not an external
 effectiveness claim. The local metrics and reports are in the ignored
 `ML training data/pe-holdout/` directory.
+
+Reproduce the targeted PortableApps refinement experiment with a fresh cohort:
+
+```bash
+python3 ML/download_pe_refinement_subset.py --dry-run
+python3 ML/download_pe_refinement_subset.py
+PYTHONPATH=ML ML/.venv-runtime/bin/python ML/prepare_pe_evaluation.py \
+  --subset-dir "ML training data/pe-refinement"
+ML/.venv-runtime/bin/python ML/build_pe_refinement_training.py
+PYTHONPATH=ML ML/.venv-runtime/bin/python ML/train_static.py \
+  --records "ML training data/pe-refinement/train.json" \
+  --out-dir "ML training data/pe-refinement/models"
+```
+
+The downloader's selected files and generated models stay in the ignored
+`ML training data/pe-refinement/` directory. Evaluate the experimental model
+and the current baseline against the same fresh validation/test arrays with
+`ML/evaluate_pe_static.py`; include each model's corresponding training JSON in
+`--train-records` to audit split overlap. Do not use the earlier PortableApps
+validation records as evaluation data after adding them to training.
+
+### PortableApps false-positive refinement experiment
+
+To address the PortableApps false-positive concentration, an experimental
+training set adds the 30 PortableApps benign records from the earlier
+validation set to the 287 development records. Because those 30 records now
+inform training, they are not used for evaluation. A new hash-disjoint cohort
+from the same pinned dataset revision was downloaded and analyzed: 30
+PortableApps benign and 30 malicious validation records, plus 70 of each for
+test. Benign-NET candidates were excluded after their hashes were found in
+prior data. All 200 new records analyzed successfully, and SHA-256 overlap
+between training, validation, and test was zero.
+
+On the fresh test split, the baseline model at its validation-selected
+threshold (0.900385) had 65.0% balanced accuracy, 0.659 ROC-AUC, and 42.9%
+malicious recall, with 9 false positives among 70 benign PortableApps files.
+The experimental model at its independently validation-selected threshold
+(0.688434) had 75.7% balanced accuracy, 0.803 ROC-AUC, and 64.3% malicious
+recall, with the same 9/70 benign false positives. At the default 0.5
+threshold, false positives fell from 58/70 for the baseline to 30/70 for the
+experimental model, while malicious recall was 87.1% and 80.0%, respectively.
+These are promising but limited same-source results from a small cohort with
+unverified source-derived labels and no family-level separation. The
+experimental model remains a local artifact in the ignored refinement
+directory; it has not replaced the project's active model. The experiment
+files and reports are under `ML training data/pe-refinement/`.
 
 If the processed Office records are missing, build them from the downloaded
 labeled archive (the ZIP is read in place; samples are not executed or

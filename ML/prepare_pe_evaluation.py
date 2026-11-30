@@ -59,8 +59,14 @@ def main() -> None:
     try:
         with manifest.open(newline="", encoding="utf-8") as stream:
             rows = list(csv.DictReader(stream))
-        if len(rows) != 600:
-            raise ValueError(f"expected 600 selected PE records; manifest has {len(rows)}")
+        if not rows:
+            raise ValueError("selection manifest contains no PE records")
+        expected_counts: dict[tuple[str, int], int] = {}
+        for row in rows:
+            key = (row["split"], int(row["label"]))
+            expected_counts[key] = expected_counts.get(key, 0) + 1
+        if not all((split, label) in expected_counts for split in ("validation", "test") for label in (0, 1)):
+            raise ValueError("manifest must contain benign and malicious records in validation and test")
 
         records_by_split: dict[str, list[dict[str, Any]]] = {"validation": [], "test": []}
         failures = []
@@ -85,7 +91,7 @@ def main() -> None:
                                                    encoding="utf-8")
                         records_by_split[split].append(record)
                         if index % 25 == 0:
-                            print(f"analyzed/reused {index}/600", flush=True)
+                            print(f"analyzed/reused {index}/{len(rows)}", flush=True)
                         continue
                 if sha256_file(sample_path) != expected_sha256:
                     raise ValueError("sample SHA-256 does not match the selection manifest")
@@ -104,13 +110,14 @@ def main() -> None:
             except Exception as exc:
                 failures.append({"index": index, "sha256": expected_sha256,
                                  "sample_path": str(sample_path), "error": f"{type(exc).__name__}: {exc}"})
-                print(f"failed {index}/600 {expected_sha256}: {exc}", file=sys.stderr, flush=True)
+                print(f"failed {index}/{len(rows)} {expected_sha256}: {exc}", file=sys.stderr, flush=True)
             if index % 25 == 0:
-                print(f"analyzed {index}/600", flush=True)
+                print(f"analyzed {index}/{len(rows)}", flush=True)
 
         failures_path.write_text("".join(json.dumps(item) + "\n" for item in failures), encoding="utf-8")
         for split, records in records_by_split.items():
-            expected = 200 if split == "validation" else 400
+            expected = sum(count for (partition, _label), count in expected_counts.items()
+                           if partition == split)
             if len(records) != expected:
                 raise ValueError(f"{split}: prepared {len(records)} valid PE records; expected {expected}. "
                                  f"See {failures_path}")
@@ -122,6 +129,11 @@ def main() -> None:
             "reports": sum(map(len, records_by_split.values())),
             "validation_records": len(records_by_split["validation"]),
             "test_records": len(records_by_split["test"]),
+            "counts_by_split_and_label": {
+                f"{split}_{label}": sum(row["split"] == split and int(row["label"]) == label
+                                         for row in rows)
+                for split in ("validation", "test") for label in (0, 1)
+            },
             "failures": len(failures), "reports_dir": str(report_root),
         }, indent=2))
     except (OSError, csv.Error, json.JSONDecodeError, ValueError) as exc:
