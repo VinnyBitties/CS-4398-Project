@@ -30,20 +30,23 @@
 			<div class="sign-in retro-panel" data-retro-render>
 				<h2 class="window-title">Member sign-in</h2>
 				<div id="loginstatus"></div>
-				<div class="infobox">
-					<div class="form-row">
-						<label for="username">Username</label>
-						<input type="text" id="username" class="form-input" name="username" placeholder="Enter username" autocomplete="off" required>
+				<button id="googleSignIn" type="button" class="submit" onclick="location.assign('/api/auth/google')" hidden>Sign in with Google</button>
+				<div id="localSignIn" hidden>
+					<div class="infobox">
+						<div class="form-row">
+							<label for="username">Username</label>
+							<input type="text" id="username" class="form-input" name="username" placeholder="Enter username" autocomplete="off" required>
+						</div>
+						<div class="form-row">
+							<label for="password">Password</label>
+							<input type="password" id="password" class="form-input" name="password" placeholder="Enter password" required>
+						</div>
 					</div>
-					<div class="form-row">
-						<label for="password">Password</label>
-						<input type="password" id="password" class="form-input" name="password" placeholder="Enter password" required>
+					<button onclick="submitInfo()" class="submit">Log In</button>
+					<div class="non-sign-in">
+						<a href="" id="accountCreator">Create account</a>
+						<a href="dashboard/home.html?login=0">Continue as guest</a>
 					</div>
-				</div>
-				<button onclick="submitInfo()" class="submit">Log In</button>
-				<div class="non-sign-in">
-					<a href="" id="accountCreator">Create account</a>
-					<a href="dashboard/home.html?login=0">Continue as guest</a>
 				</div>
 			</div>
 			<a href="#" dir="auto" class="ad-banner ad-banner--violet" data-retro-render><span class="ad-badge">全网仅此一次！</span><strong>您的电脑急需神奇优化！</strong><span class="ad-pitch">点击查看惊人的秘密方法</span><span class="ad-cta">马上查看 »</span></a>
@@ -92,17 +95,19 @@
 	const DASHBOARD = "dashboard/home.html";
 	const loginStatus = document.getElementById("loginstatus");
 	const signupStatus = document.getElementById("signupstatus");
-	const loginButton = document.querySelector(".submit");
+	const loginButton = document.querySelector("#localSignIn .submit");
+	document.getElementById("googleSignIn").hidden = !hostedSite;
+	document.getElementById("localSignIn").hidden = hostedSite;
 
 	document.getElementById("toggleLinks").addEventListener("click", function() {
 		const expanded = this.getAttribute("aria-expanded") === "true";
 		this.setAttribute("aria-expanded", String(!expanded));
 		this.textContent = expanded ? "Show ads" : "Hide ads";
-		document.getElementById("loginAds").hidden = expanded;
+		document.querySelectorAll("#loginAds .ad-banner").forEach(ad => { ad.hidden = expanded; });
 	});
 
 	document.getElementById("loginAds").addEventListener("click", (e) => {
-		if (e.target.closest("a")) e.preventDefault();
+		if (e.target.closest(".ad-banner")) e.preventDefault();
 	});
 
 	// Already signed in? Skip straight to the dashboard.
