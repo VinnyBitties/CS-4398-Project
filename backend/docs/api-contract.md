@@ -219,6 +219,40 @@ From `file_type` and `content_analysis`: `LAUNCH_FAILED` (Python or the
 script not found), `TIMEOUT`, `NONZERO_EXIT`, `BAD_JSON`. If `file_type` fails,
 `static_analysis` runs for the file as it did before file types existed.
 
+## Reviewed file signatures
+
+`GET /api/auth/me` adds `user.can_review_signatures`. Review access is configured
+using `SIGNATURE_REVIEWER_USERNAMES`; it is disabled by default. See
+[setup and capture rules](signature-learning.md).
+
+Sample responses add `signature_learning: null` or
+`{ candidate_id, status, contributed }`. Status is `pending`, `confirmed`,
+`rejected`, or `revoked`; it describes the current review record, not the
+scan-time signature verdict. No cross-user evidence is returned with a sample.
+
+The following endpoints require a signed-in designated reviewer (401 for guests,
+403 for other users):
+
+| Method and path | Behavior |
+|---|---|
+| `GET /api/signature-candidates?status=pending&limit=20&offset=0` | List candidates with occurrence counts. Omit status for all. Returns `{ total, limit, offset, candidates }`. |
+| `GET /api/signature-candidates/:id?limit=20&offset=0` | Candidate, version, paginated immutable `occurrences` with `evidence`, `occurrence_count`, and review audit history. |
+| `POST /api/signature-candidates/:id/review` | JSON `{ action, reason, expected_version }`; returns updated detail. |
+
+Pagination defaults to 20 and is capped at 100. Unknown IDs return 404. Actions:
+`confirm`/`reject` for pending candidates, `revoke` for confirmed candidates,
+`reopen` for rejected/revoked candidates. Reasons require 1–2000 non-whitespace
+characters after trimming; `expected_version` is the version from the detail.
+Invalid input returns 400, a stale version or invalid transition returns 409,
+and non-JSON review submissions return 415. New evidence also increments the
+version, so a reviewer cannot unknowingly approve an out-of-date view.
+
+Confirmed hashes participate in new signature checks immediately. Revocation
+removes that learned match immediately; neither action changes old scan results
+or overrides a matching curated/imported catalog entry. Candidate-recording
+errors fail the job with `SIGNATURE_RECORDING_FAILED` in `job.error`, preserving
+completed stage results.
+
 ## Open questions
 
 1. **Route names.** `docs/component-plan.example.md` on `main` sketches
