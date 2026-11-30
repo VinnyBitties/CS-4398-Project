@@ -28,7 +28,9 @@ a { color:#5a3b00; text-decoration:underline; } a:visited { color:#735115; }
 h1 { font:bold 42px/1.1 "Times New Roman",serif; color:#ffe082; text-shadow:3px 3px #61400f; letter-spacing:0; } h2 { font-size:18px; } h3 { font-size:17px; }
 .eyebrow { font:bold 11px "Courier New",monospace; letter-spacing:0; color:#222; }
 .muted { font-size:12px; } .fine-print { font:12px "Times New Roman",serif; }
-.page-heading { text-align:center; margin-bottom:12px; padding:14px; border:4px ridge #ddd; background:#222; }
+.page-heading { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center; margin-bottom:12px; padding:14px; border:4px ridge #ddd; background:#222; }
+.page-heading > div { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.page-heading > .button { align-self:center; }
 .page-heading .eyebrow { color:#ffe082; } .page-heading .muted { color:white; font-family:"Times New Roman",serif; margin-top:8px; font-size:16px; }
 .welcome-strip { background:#ffe6a3; color:#61400f; text-align:center; padding:6px; border:2px solid #000; margin-bottom:14px; font:14px "Times New Roman",serif; }
 .welcome-strip strong { margin-right:12px; }
@@ -80,4 +82,6 @@ th { color:#ffe082; background:#222; } td { background:white; }
 .retro-footer { margin-top:25px; padding:15px; border-top:4px ridge silver; color:#ffe082; text-align:center; font:16px "Times New Roman",serif; background:#222; }
 .retro-footer p { margin-bottom:8px; } .retro-footer a,.retro-footer a:visited { color:#ffe082; } .retro-footer small { color:white; }
 @media(max-width:1100px) { .workspace { grid-template-columns:195px minmax(0,1fr); gap:10px; } .charts-grid { grid-template-columns:1fr; } .page { padding:12px; } }
+/* Give the selected scan the full content width before two panels get cramped. */
+@media(max-width:1000px) { .workspace { grid-template-columns:minmax(0,1fr); } .history-list { max-height:230px; } }
 @media(max-width:760px) { .sidebar { padding:10px; border-right:0; border-bottom:4px ridge #ddd; } .brand { font-size:16px; padding:0 12px 0 0; text-align:left; } .brand small,.web-badges { display:none; } .sidebar a { margin:0; padding:6px; } .account { margin:0 0 0 auto; border:0; } .workspace { grid-template-columns:1fr; } .history-list { max-height:230px; } .page-heading { flex-direction:column; align-items:center; } h1 { font-size:36px; } }
