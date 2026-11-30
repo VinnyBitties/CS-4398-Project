@@ -1,12 +1,11 @@
 // Shared helpers for talking to the Sentinel backend.
 //
-// Open the site from the backend (http://localhost:3000/) and API calls go
-// to the same origin, so the login cookie is sent automatically. From any
-// other origin (e.g. Live Server on :5500) calls go to localhost:3000 with
-// credentials included; that origin must be in the backend's CORS_ORIGINS.
+// The PowerEdge site always uses its own origin. Local previews can override
+// the API address or use the development backend on port 3000.
 
-const API_BASE =
-	window.SENTINEL_API_BASE ?? (location.port === "3000" ? "" : "http://localhost:3000");
+const hostedSite = location.hostname === "app.coinflipdefense.com";
+const API_BASE = hostedSite ? "" :
+	(window.SENTINEL_API_BASE ?? (location.port === "3000" ? "" : "http://localhost:3000"));
 
 // fetch() wrapper: sends JSON, always includes the session cookie, and
 // returns { ok, status, data } instead of throwing on HTTP errors.
