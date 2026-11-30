@@ -240,15 +240,16 @@ Notepad++, and 20 VideoLAN files. The larger downloaded inventory is not
 automatically considered benign training data; signature verification and a
 per-publisher cap limit the selected set.
 
-The publisher-expanded training set contains 363 records: the original 287 development
+The publisher-expanded training set contained 363 records: the original 287 development
 records, 30 PortableApps benign records used in the previous refinement, and
-these 46 publisher-signed files. The active PE model has since received one
-additional owner-provided benign training record for the verified Claude
-installer, for 364 training records total. The current artifact is
-`ML/models/static_pe.joblib`, still using threshold 0.5. The pre-Claude version
+these 46 publisher-signed files. An owner-provided benign record for the
+verified Claude installer brought the baseline to 364 rows. The prior baseline
+is backed up at `ML training data/pe-official/models/static_pe.pre-portableapps-corpus.joblib`;
+the earlier pre-Claude version
 is backed up at `ML training data/pe-official/models/static_pe.pre-claude.joblib`;
 the original model is at `ML training data/pe-official/models/static_pe.baseline.joblib`.
-All model artifacts are ignored by Git.
+All model artifacts are ignored by Git. The active model was later replaced by
+the 384-record refinement described below; its threshold remains 0.5.
 
 For a new comparison, a fresh Thcrull cohort excluded the earlier holdout,
 refinement cohort, and signed publisher files. It contains 20 benign and 20
@@ -281,7 +282,36 @@ Adding the Claude report as a benign training record reduced its previous score
 from 89.6% to 62.0% before signature features were added. With `pe-static-v2`,
 direct inference on that executable scores 34.4%, below the unchanged 50%
 threshold. This is a targeted known-publisher example, not an independent
-accuracy result. Raising the threshold above the prior 62.0% score would lower
+accuracy result. The pre-refinement `pe-static-v2` model was rerun against the existing
+45-record test cohort: at 0.5 it had 59.5% balanced accuracy and 76.9%
+malicious recall, with 11 false positives among 19 benign files. Validation
+selected 0.558, but that threshold is not active. These partitions have already
+informed development, so the results are diagnostic rather than fresh efficacy
+claims. Signature verification found six signed holdout files (five labeled
+benign and one malicious, signed by ASUS); none used a publisher in the benign
+training allowlist, so all received a zero `known_benign_publisher` feature.
+This is why the signature feature does not alter those holdout metrics. Error
+review found that all 11 false positives were labeled-benign PortableApps files,
+while all six false negatives were from the malware-samples source. One missed
+sample, `AsusUpdateCore.exe`, has a verified ASUS signature despite its
+malicious source label. Its local provenance only identifies the dataset's
+`malware_samples` archive; the signature and filename alone don't resolve its
+label, so it remains unadjudicated and excluded from training.
+
+An error-focused experiment moved the 11 false-positive PortableApps records
+into development, producing 375 training rows. On the remaining 34 records (8
+benign and 26 malicious), the 364-row baseline had 0 false positives and 6 false
+negatives; the experimental model had 1 false positive and 5 false negatives.
+Because those 34 records were selected after reviewing the prior errors, this
+is a biased diagnostic slice, not a fair model comparison; the experiment did
+not replace the active model. The local experiment is under
+`ML training data/pe-refinement/portableapps-error-augmented/`.
+
+The pinned source has only seven unused PortableApps archives under 100 MiB.
+Getting 35 unused archives requires roughly 4.7 GB of compressed downloads, so
+that is not a proportionate next training step for this project. The local error review is
+`ML training data/pe-official-evaluation/authenticode-v2-error-review.json`.
+Raising the threshold above the prior 62.0% score would lower
 malicious recall on the existing validation split from 90% to 65%; the global
 threshold remains unchanged. The additional labeled row is stored locally at
 `ML training data/pe-official/verified-benign-additions.json`.
@@ -295,6 +325,65 @@ The new data and result files are ignored by Git and stay under
 The publisher sources are [Microsoft Sysinternals](https://learn.microsoft.com/en-us/sysinternals/downloads/sysinternals-suite),
 [Notepad++ official releases](https://github.com/notepad-plus-plus/notepad-plus-plus/releases),
 and the [VideoLAN release directory](https://download.videolan.org/pub/vlc/last/win64/).
+
+### Official PortableApps refinement
+
+To address the PortableApps false-positive cluster without downloading several
+gigabytes from the pinned research dataset, a separate corpus was prepared from
+the [official PortableApps app directory](https://portableapps.com/apps). Each
+package was downloaded through its official page and matched the SHA-256 shown
+there. The package Authenticode status is recorded; 12 of 14 package signatures
+verified and two did not. The extracted PE signature status is recorded too.
+Unsigned or unverifiable app binaries are labeled from their official package
+source. This is distribution provenance, not a guarantee that every app is safe.
+
+The corpus has nine app products for training and five different app products
+for benign evaluation. A separate 20-file malicious evaluation cohort was
+downloaded from the pinned Thcrull revision, excluding existing project hashes
+and archives. The combined evaluation has 25 records (5 benign, 20 malicious)
+and no SHA-256 overlap with either model's training set. The experiment adds
+nine official-source benign PEs and the 11 consumed false positives to the
+prior training set; the 11 old errors are development data and are not reused
+in the new evaluation. The resulting training set has 384 rows.
+
+At the unchanged 0.5 threshold, the former active model produced 5 false
+positives among 5 benign apps and 4 false negatives among 20 malicious samples
+(40.0% balanced accuracy, 80.0% malicious recall, 0.730 ROC-AUC). The refined
+model produced 1 false positive and 5 false negatives (77.5% balanced accuracy,
+75.0% malicious recall, 0.830 ROC-AUC). This is a useful targeted reduction in
+false positives with one additional missed malicious sample. The active
+`ML/models/static_pe.joblib` now uses the refined model and still has threshold
+0.5; the prior active model is retained in the backup path above. The Claude
+installer scores 33.3% with the active model.
+
+Treat this as a small, source-limited prototype comparison: only five benign
+apps were held out, malicious labels are inherited from the dataset folder,
+and family-level independence is unavailable. The comparison report and
+source manifests are local under
+`ML training data/portableapps-official/`.
+
+Rebuild and compare this local experiment with:
+
+```bash
+OSSLSIGNCODE_PATH=/path/to/osslsigncode PYTHONPATH=ML \
+  ML/.venv-runtime/bin/python ML/prepare_portableapps_corpus.py
+OSSLSIGNCODE_PATH=/path/to/osslsigncode PYTHONPATH=ML \
+  ML/.venv-runtime/bin/python ML/prepare_fresh_pe_malware.py --count 20
+PYTHONPATH=ML ML/.venv-runtime/bin/python ML/build_portableapps_refinement.py
+PYTHONPATH=ML ML/.venv-runtime/bin/python ML/build_pe_official_training.py \
+  --additional-records "ML training data/portableapps-official/benign-development-additions.json" \
+  --out "ML training data/portableapps-official/train-experiment.json"
+PYTHONPATH=ML ML/.venv-runtime/bin/python ML/train_static.py \
+  --records "ML training data/portableapps-official/train-experiment.json" \
+  --out-dir "ML training data/portableapps-official/models" --threshold 0.5
+PYTHONPATH=ML ML/.venv-runtime/bin/python ML/compare_pe_static_models.py \
+  --baseline-model "ML training data/pe-official/models/static_pe.pre-portableapps-corpus.joblib" \
+  --candidate-model "ML training data/portableapps-official/models/static_pe.joblib" \
+  --evaluation-records "ML training data/portableapps-official/evaluation.json" \
+  --baseline-train-records "ML training data/pe-official/train.json" \
+  --candidate-train-records "ML training data/portableapps-official/train-experiment.json" \
+  --threshold 0.5 --out "ML training data/portableapps-official/comparison.json"
+```
 
 Rebuild the publisher corpus locally with `osslsigncode` available on PATH and
 Microsoft code-signing roots available through `mscerts`:

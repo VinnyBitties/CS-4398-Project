@@ -50,7 +50,8 @@ def candidates_by_group(root: Path, existing_manifest: Path, seed: int) -> dict[
     used_hashes, used_archives = load_used_provenance(root)
     manifests = [existing_manifest,
                  root / "ML training data/pe-refinement/manifest.csv",
-                 root / "ML training data/pe-official/manifest.csv"]
+                 root / "ML training data/pe-official/manifest.csv",
+                 root / "ML training data/pe-official-evaluation/manifest.csv"]
     for manifest in manifests:
         if not manifest.is_file():
             continue
@@ -138,7 +139,8 @@ def main() -> None:
         excluded_hashes, _ = load_used_provenance(root)
         for manifest in (prior_manifest,
                          root / "ML training data/pe-refinement/manifest.csv",
-                         root / "ML training data/pe-official/manifest.csv"):
+                         root / "ML training data/pe-official/manifest.csv",
+                         root / "ML training data/pe-official-evaluation/manifest.csv"):
             if manifest.is_file():
                 with manifest.open(newline="", encoding="utf-8") as stream:
                     excluded_hashes.update(row.get("sample_sha256", "").lower()
