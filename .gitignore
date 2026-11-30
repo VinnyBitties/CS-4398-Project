@@ -10,3 +10,7 @@ ML training data/pe-refinement/
 ML training data/pe-official/
 ML training data/pe-official-evaluation/
 ML training data/portableapps-official/
+
+# Python bytecode and cache directories
+__pycache__/
+*.py[cod]
