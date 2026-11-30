@@ -240,11 +240,15 @@ Notepad++, and 20 VideoLAN files. The larger downloaded inventory is not
 automatically considered benign training data; signature verification and a
 per-publisher cap limit the selected set.
 
-The new training set contains 363 records: the original 287 development
+The publisher-expanded training set contains 363 records: the original 287 development
 records, 30 PortableApps benign records used in the previous refinement, and
-these 46 publisher-signed files. Its local model artifact is
-`ML training data/pe-official/models/static_pe.joblib`; it has not replaced
-`ML/models/static_pe.joblib`.
+these 46 publisher-signed files. The active PE model has since received one
+additional owner-provided benign training record for the verified Claude
+installer, for 364 training records total. The current artifact is
+`ML/models/static_pe.joblib`, still using threshold 0.5. The pre-Claude version
+is backed up at `ML training data/pe-official/models/static_pe.pre-claude.joblib`;
+the original model is at `ML training data/pe-official/models/static_pe.baseline.joblib`.
+All model artifacts are ignored by Git.
 
 For a new comparison, a fresh Thcrull cohort excluded the earlier holdout,
 refinement cohort, and signed publisher files. It contains 20 benign and 20
@@ -256,10 +260,35 @@ ROC-AUC, and 38.5% malicious recall, with 6 false positives among 19 benign
 files. The expanded model reached 59.5% balanced accuracy, 0.694 ROC-AUC, and
 76.9% malicious recall, with 11/19 benign false positives. At the default 0.5
 threshold, the baseline had 16/19 benign false positives and 84.6% malicious
-recall; the expanded model had 11/19 and 76.9%, respectively. This shows
-better ranking on this small, fresh cohort, but the benign false-positive
-rate remains high and does not justify activating the model. Labels and
-sample-family independence remain limitations.
+recall; the expanded model had 11/19 and 76.9%, respectively. Those comparison
+metrics are for the 363-record model before the Claude record was added. This
+remains a prototype result: the fresh test set is small, the benign
+false-positive rate is high, labels are source-derived, and sample-family
+independence is unknown.
+
+The uploaded `Claude Setup.exe` has SHA-256
+`f48c7eed24d9708b49a78fa23a68210fd787a3c97a791ed4a83b6f81bb853889` and a
+valid Authenticode signature for Anthropic, PBC. The PE model now uses schema
+`pe-static-v2`, adding a `known_benign_publisher` feature. At inference,
+`osslsigncode` verifies the uploaded PE signature; only a verified publisher
+represented by verified benign PE training records sets this feature. A valid
+signature from an unknown publisher does not. If the verifier is missing or
+cannot run, scoring continues without this feature. Signature status and signer
+are included in the static ML report. Install `osslsigncode` and optionally set
+`OSSLSIGNCODE_PATH` in the backend environment.
+
+Adding the Claude report as a benign training record reduced its previous score
+from 89.6% to 62.0% before signature features were added. With `pe-static-v2`,
+direct inference on that executable scores 34.4%, below the unchanged 50%
+threshold. This is a targeted known-publisher example, not an independent
+accuracy result. Raising the threshold above the prior 62.0% score would lower
+malicious recall on the existing validation split from 90% to 65%; the global
+threshold remains unchanged. The additional labeled row is stored locally at
+`ML training data/pe-official/verified-benign-additions.json`.
+Re-evaluation on the already-used cohort selected threshold 0.537, with 82.5%
+validation balanced accuracy and 60.2% test balanced accuracy; this is a
+diagnostic rerun, not a new independent result. The active artifact retains
+0.5.
 
 The new data and result files are ignored by Git and stay under
 `ML training data/pe-official/` and `ML training data/pe-official-evaluation/`.
@@ -278,10 +307,11 @@ python3 ML/verify_official_pe_corpus.py \
   --ca-file "ML/.venv-runtime/lib/python3.12/site-packages/mscerts/cacert.pem"
 ML/.venv-runtime/bin/python ML/prepare_official_pe_training.py
 ML/.venv-runtime/bin/python ML/build_pe_refinement_training.py
-ML/.venv-runtime/bin/python ML/build_pe_official_training.py
+ML/.venv-runtime/bin/python ML/build_pe_official_training.py \
+  --additional-records "ML training data/pe-official/verified-benign-additions.json"
 PYTHONPATH=ML ML/.venv-runtime/bin/python ML/train_static.py \
   --records "ML training data/pe-official/train.json" \
-  --out-dir "ML training data/pe-official/models"
+  --out-dir ML/models --threshold 0.5
 ```
 
 If the processed Office records are missing, build them from the downloaded
@@ -314,6 +344,15 @@ labels that were not independently adjudicated and no malware-family metadata;
 the SHA-deduplicated random split does not establish family-independent or
 current-threat performance. Lowering the threshold increases benign `.xls`
 false positives, so the current threshold remains unchanged.
+
+The Office corpus was rebuilt on November 30, 2026 from the local 2.7 GB
+archive: 18,539 entries analyzed, 18,525 unique records retained, and 12,963
+training records. The active `ML/models/static_content.joblib` was retrained
+from that training split with schema `content-analysis-static-v3` and threshold
+0.5. Direct inference now returns `status: scored` for both PE and content
+reports. If a checkout reports static ML as unavailable, check that the
+configured model artifact exists; model files are ignored by Git and are not
+included in a fresh checkout.
 
 ## Tests
 

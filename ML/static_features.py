@@ -47,7 +47,7 @@ def extract_static_features(file_type: dict[str, Any], content_analysis: dict[st
     return values
 
 
-def extract_pe_features(report: dict[str, Any]) -> dict[str, int | float]:
+def extract_pe_features(report: dict[str, Any], known_benign_publishers: set[str] | None = None) -> dict[str, int | float]:
     """Flatten one malware_detection PE report into its independent ML vector."""
     if not isinstance(report, dict) or not isinstance(report.get("pe"), dict):
         raise ValueError("Expected a PE static-analysis report")
@@ -116,6 +116,12 @@ def extract_pe_features(report: dict[str, Any]) -> dict[str, int | float]:
     values["yara_match_count"] = len(matches)
     values["reputation_available"] = int(reputation is not None and reputation.get("status") in {"match", "no_match"})
     values["reputation_match"] = int(reputation is not None and reputation.get("matched") is True)
+    signature = report.get("authenticode", {})
+    if isinstance(signature, dict) and signature.get("status") == "verified":
+        key = signature.get("publisher_key")
+        values["known_benign_publisher"] = int(
+            isinstance(key, str) and key in (known_benign_publishers or set())
+        )
     return values
 
 

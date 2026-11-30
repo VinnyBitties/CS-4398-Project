@@ -51,7 +51,7 @@ STATIC_FEATURE_COLUMNS = [
 ]
 
 # Independent schema for the malware_detection PE report.
-STATIC_PE_FEATURE_SCHEMA_VERSION = "pe-static-v1"
+STATIC_PE_FEATURE_SCHEMA_VERSION = "pe-static-v2"
 STATIC_PE_ARCHITECTURES = ["x86", "x64", "ARM64", "Unknown"]
 STATIC_PE_FEATURE_COLUMNS = [
     *(f"architecture_{value}" for value in STATIC_PE_ARCHITECTURES),
@@ -60,7 +60,7 @@ STATIC_PE_FEATURE_COLUMNS = [
     "executable_sections", "writable_executable_sections", "imported_dll_count",
     "imported_api_count", "delay_imported_dll_count", "delay_imported_api_count",
     "string_count", "parser_warning_count", "yara_completed", "yara_match_count",
-    "reputation_available", "reputation_match",
+    "reputation_available", "reputation_match", "known_benign_publisher",
 ]
 
 DEFAULT_MALICIOUS_THRESHOLD = 0.5

@@ -13,6 +13,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "malware_detection"))
 from analyze import analyze_file  # noqa: E402
+from authenticode import publisher_key  # noqa: E402
 
 
 REPORT_FIELDS = (
@@ -62,6 +63,12 @@ def main() -> None:
                 raise ValueError("analyzer SHA-256 does not match the corpus manifest")
             record = {"modality": "pe", "label": 0, "sha256": digest,
                       "report": compact(raw_report)}
+            signer = row.get("signer_subject", "")
+            key = publisher_key(signer)
+            if key:
+                record["report"]["authenticode"] = {
+                    "status": "verified", "signer_subject": signer, "publisher_key": key,
+                }
             records.append(record)
         except Exception as exc:
             failures.append({"sample_sha256": digest, "error": f"{type(exc).__name__}: {exc}"})
@@ -72,7 +79,7 @@ def main() -> None:
         raise SystemExit(f"{len(failures)} samples failed; see analysis-failures.json")
     if len({row["sha256"] for row in records}) != len(records):
         raise ValueError("official training records contain duplicate hashes")
-    output = corpus / "train.json"
+    output = corpus / "official-benign.json"
     output.write_text(json.dumps(records, separators=(",", ":")) + "\n", encoding="utf-8")
     print(json.dumps({"records": len(records), "sha256_unique": True,
                       "counts_by_source_group": {

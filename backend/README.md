@@ -33,10 +33,11 @@ Submit routes return `202` by default. `?wait=true` waits up to `WAIT_TIMEOUT_MS
 1. `signature` for files and links.
 2. `file_type` for files when `CONTENT_ANALYZER_PATH` is nonempty.
 3. `static_analysis` for PE/DOS, unknown fallback, or missing type output; `content_analysis` for every detected non-PE format. Unknown classifications run both `static_analysis` and `content_analysis`.
-4. `sandbox` and `behavioral_ml` when `SANDBOX_URL` is set.
-5. `llm` when `LLM_DIR` is set.
+4. `static_ml` for files, using the PE model for executables and the content model for other formats. The model files must exist at `STATIC_PE_MODEL` and `STATIC_CONTENT_MODEL`.
+5. `sandbox` and `behavioral_ml` when `SANDBOX_URL` is set.
+6. `llm` when `LLM_DIR` is set.
 
-`static_ml` is not registered.
+If either static model artifact is missing, that modality returns `unavailable` with reason `model_not_configured`.
 
 A conditional stage that does not apply creates no result row. A thrown stage error is stored on that stage and later stages are still considered.
 
