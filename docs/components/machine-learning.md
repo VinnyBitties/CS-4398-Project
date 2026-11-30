@@ -119,6 +119,26 @@ PYTHONPATH=ML ML/.venv-runtime/bin/python ML/train_static.py \
   --records "ML training data/content-static/train.json" --out-dir ML/models
 ```
 
+Evaluate PE models with distinct, labeled validation and test JSON arrays in
+the same record shape accepted by `train_static.py` (`modality: "pe"`, integer
+`label`, and a PE analyzer `report`). Threshold selection uses validation data;
+test data is used only for final metrics. Provide training records too to check
+for SHA-256 overlap with both evaluation partitions:
+
+```bash
+PYTHONPATH=ML ML/.venv-runtime/bin/python ML/evaluate_pe_static.py \
+  --model ML/models/static_pe.joblib \
+  --train-records "path/to/train.json" \
+  --validation-records "path/to/validation.json" \
+  --test-records "path/to/untouched-test.json" \
+  --out "path/to/pe-evaluation.json"
+```
+
+The current PE handoff's historical-test partition has already informed
+development and must not be presented as a fresh independent evaluation. The
+PE labels are unverified publisher-source categories; a zero SHA overlap does
+not establish malware-family independence or label correctness.
+
 If the processed Office records are missing, build them from the downloaded
 labeled archive (the ZIP is read in place; samples are not executed or
 extracted):
@@ -186,6 +206,9 @@ Fresh 2026-11-19 results appear in [Prototype Status](../prototype-status.md#ver
 - Office `.xls` detection is weak and family-independent validation is unavailable.
 - No held-out-family result.
 - No feature-importance export or calibration workflow.
+- PE threshold selection and held-out evaluation require separately prepared
+  labeled partitions; the new `evaluate_pe_static.py` provides the evaluation
+  path but does not create independent data or verify labels.
 - Random record splitting cannot establish independence between related real samples/families.
 - Live behavioral input depends on a sandbox whose transfer/export/containment path is unverified.
 
