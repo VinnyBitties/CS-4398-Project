@@ -140,7 +140,7 @@ Fresh command results are recorded in [the project status](../docs/prototype-sta
 
 ## Current limitations
 
-- No static-ML stage or unified overall verdict.
+- No static-ML stage. The overall verdict (`verdict` on every sample, see `docs/api-contract.md`) is rule-based and has not been agreed with the dashboard/ML teams yet.
 - Default PE output is a mock.
 - Dynamic safety/live operation is unverified.
 - Optional ML/LLM services require separate dependency and policy setup.

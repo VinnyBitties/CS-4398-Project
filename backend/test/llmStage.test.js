@@ -276,9 +276,18 @@ test("pipeline: a broken llm component fails only the llm stage", async () => {
 
 // ---- the real component ---------------------------------------------------
 
+// llm_analyzer.py imports the `groq` package at module load, so the real
+// component can't even be imported without it. Skip (like the other
+// optional-dependency tests) instead of failing when it isn't installed.
+function realComponentSkip() {
+  if (!fs.existsSync(path.join(realLlmDir, "llm_analyzer.py"))) return "llm-threat-intelligence/ not present";
+  const probe = require("node:child_process").spawnSync(python, ["-c", "import groq"]);
+  return probe.status === 0 ? false : "groq Python package not installed";
+}
+
 test(
   "real component: Jaden's llm_analyzer builds the prompt from our input",
-  { skip: fs.existsSync(path.join(realLlmDir, "llm_analyzer.py")) ? false : "llm-threat-intelligence/ not present" },
+  { skip: realComponentSkip() },
   async () => {
     const { report, indicators } = buildLlmInput(
       { submission_type: "file", sha256: "ab".repeat(32), original_filename: "a.exe" },

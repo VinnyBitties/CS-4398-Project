@@ -49,6 +49,12 @@ const config = {
       ? ""
       : resolveFromRoot(process.env.CONTENT_ANALYZER_PATH || "./scripts/content_analyze.py"),
   contentAnalyzerTimeoutMs: parseInt(process.env.CONTENT_ANALYZER_TIMEOUT_MS || "30000", 10),
+  // Static ML scores the PE analyzer report or the file_type/content_analysis
+  // reports with separate model artifacts. Missing models return unavailable.
+  staticMlScriptPath: resolveFromRoot(process.env.STATIC_ML_SCRIPT_PATH || "../ML/static_predict.py"),
+  staticPeModelPath: resolveFromRoot(process.env.STATIC_PE_MODEL || "../ML/models/static_pe.joblib"),
+  staticContentModelPath: resolveFromRoot(process.env.STATIC_CONTENT_MODEL || "../ML/models/static_content.joblib"),
+  staticMlTimeoutMs: parseInt(process.env.STATIC_ML_TIMEOUT_MS || "15000", 10),
   // Analyzer report contract versions (malware_detection/REPORT_CONTRACT.md)
   // this backend accepts. The backend stores the report and passes it to the
   // dashboard without reading inside it, so the additive 1.1.0 and 1.2.0

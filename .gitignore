@@ -2,3 +2,6 @@
 sandbox_uploads/
 *.evtx
 *.pem
+ML/models/
+ML/.venv-runtime/
+ML training data/content-static/

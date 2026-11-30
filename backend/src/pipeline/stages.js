@@ -97,6 +97,29 @@ function createContentAnalysisStage({ pythonPath, scriptPath, timeoutMs, runFn =
   };
 }
 
+// Score the report matching the detected file modality. PE and content models
+// have independent feature schemas and artifacts.
+function createStaticMlStage({ pythonPath, scriptPath, timeoutMs, peModelPath, contentModelPath, runFn = runPythonJson }) {
+  return {
+    name: "static_ml",
+    appliesTo: ["file"],
+    async run(sample, ctx) {
+      const report = await runFn({
+        pythonPath, scriptPath,
+        input: {
+          file_type: ctx.reports.file_type || null,
+          static_analysis: ctx.reports.static_analysis || null,
+          content_analysis: ctx.reports.content_analysis || null,
+          pe_model_path: peModelPath || null,
+          content_model_path: contentModelPath || null,
+        },
+        timeoutMs,
+      });
+      return { report };
+    },
+  };
+}
+
 // The static analyzer (malware_detection/analyze.py, or the mock) extracts PE
 // features. It is the input the static ML stage will score, not a verdict.
 // It runs for PEs, and for files nobody recognized (as before file types were
@@ -191,6 +214,13 @@ const contentOptions = config.contentAnalyzerPath && {
 if (contentOptions) stages.push(createFileTypeStage(contentOptions));
 stages.push(staticAnalysisStage);
 if (contentOptions) stages.push(createContentAnalysisStage(contentOptions));
+stages.push(createStaticMlStage({
+  pythonPath: config.pythonPath,
+  scriptPath: config.staticMlScriptPath,
+  timeoutMs: config.staticMlTimeoutMs,
+  peModelPath: config.staticPeModelPath,
+  contentModelPath: config.staticContentModelPath,
+}));
 
 // The sandbox and behavioral ML stages are off unless SANDBOX_URL is set, so
 // the backend still runs (and its tests still pass) without the sandbox VM.
@@ -223,6 +253,7 @@ module.exports = {
   staticAnalysisStage,
   createFileTypeStage,
   createContentAnalysisStage,
+  createStaticMlStage,
   PE_FORMATS,
   createSandboxStage,
   createBehavioralMlStage,

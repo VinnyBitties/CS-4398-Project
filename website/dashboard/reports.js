@@ -198,6 +198,25 @@
     // NEW: render the complete stored static PE evidence.
     StaticEvidence.render(sample);
 
+    const staticMl = vm.staticMl;
+    const staticStatus = $("static-ml-status");
+    if (!staticMl) {
+      badge(staticStatus, "not_run", "Unavailable");
+      text("static-ml-score", "No static ML result was returned.");
+      text("static-ml-source", "The model may be missing or its analysis stage may not have completed.");
+    } else if (staticMl.status !== "scored" || staticMl.score === null) {
+      badge(staticStatus, "not_run", "Unavailable");
+      text("static-ml-score", "Static ML scoring is unavailable.");
+      text("static-ml-source", staticMl.reason || "No compatible model was configured.");
+    } else {
+      const level = staticMl.riskLevel || "unknown risk";
+      const decision = staticMl.malicious === true ? "flagged" : "not flagged";
+      badge(staticStatus, staticMl.malicious === true ? level : "complete", decision);
+      text("static-ml-score", `${percent(staticMl.score)}% · ${decision} (${level})`);
+      const source = staticMl.modality === "pe" ? "PE static analysis" : "non-PE content analysis";
+      text("static-ml-source", `Source: ${source} · threshold ${percent(staticMl.threshold ?? 0.5)}% · schema ${staticMl.schema || "unavailable"}`);
+    }
+
     $("signature-alert").hidden = vm.signatureMatch !== true;
     text("signature-alert",
       `Known signature matched${vm.signatureName ? ": " + vm.signatureName : ""}. Review this finding separately from the behavioral score.`);

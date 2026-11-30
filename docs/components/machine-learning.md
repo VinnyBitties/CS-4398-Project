@@ -1,10 +1,10 @@
-# Behavioral Feature Extraction and Machine Learning
+# Behavioral and Static Machine Learning
 
 ## Purpose and status
 
-`ML/` validates behavioral reports, builds a fixed nine-feature vector, produces a heuristic risk result, trains optional classifier/anomaly models, selects a validation threshold, serves CLI/HTTP inference, and evaluates labeled records. Its status is **Partial**.
+`ML/` contains separate behavioral and static paths. Behavioral ML validates sandbox reports and produces a heuristic or trained result. Static ML selects one of two classifiers: PE analyzer evidence or non-PE file-type/content-analysis evidence. The static inference and backend integration are implemented; the behavioral model has a reproducible synthetic workflow.
 
-The repository now has a reproducible end-to-end synthetic workflow, but it has no real dataset, committed trained artifact, model card, held-out-family result, or real-world performance evidence. The code is behavioral; it does not satisfy FR03's missing static-PE classifier.
+The behavioral workflow's synthetic records are not malware-detection evidence. Local static model artifacts and the processed Office corpus are ignored by Git and must be rebuilt or supplied on another checkout. Office `.xls` performance is weak, PE generalization needs a broader held-out evaluation, and the corpus labels/family splits are limited.
 
 ## Source layout
 
@@ -22,6 +22,11 @@ The repository now has a reproducible end-to-end synthetic workflow, but it has 
 | `ML/evaluate.py` | Classifier/anomaly metrics from labeled records |
 | `ML/predict.py` | Heuristic/model CLI and HTTP inference plus health metadata |
 | `ML/test_end_to_end.py` | Generation-to-saved-model HTTP integration test |
+| `ML/static_features.py` | Independent PE and content evidence feature extractors |
+| `ML/train_static.py` | Trains PE or content joblib classifiers from labeled records |
+| `ML/static_predict.py` | Selects the PE or content model for each report |
+| `ML/prepare_content_corpus.py` | Builds deduplicated content records from the labeled Office archive |
+| `ML/evaluate_static.py` | Validation threshold selection and held-out, per-format evaluation |
 
 Exact commands and cautions are in [ML/SYNTHETIC_DATA.md](../../ML/SYNTHETIC_DATA.md).
 
@@ -95,6 +100,76 @@ python ML/predict.py --serve \
 
 The server is a development `ThreadingHTTPServer` with no authentication, TLS, request-size/rate controls, or production lifecycle. Bind it to loopback unless protected by a reviewed deployment boundary.
 
+## Static inference for PE and non-PE
+
+The backend runs `static_ml` after available static evidence. PE/DOS inputs use
+the PE report and `STATIC_PE_MODEL`; other formats use `file_type` plus
+`content_analysis` and `STATIC_CONTENT_MODEL`. The artifacts have independent
+feature contracts and schema checks. Content `risk_level` is validated but
+excluded as an ML feature because it is derived from the findings. The content
+schema `content-analysis-static-v3` uses explicit features for known finding
+IDs instead of hashed buckets.
+
+Train PE from the development handoff or non-PE records from a JSON array:
+
+```bash
+PYTHONPATH=ML ML/.venv-runtime/bin/python ML/train_static.py \
+  --handoff-dir "ML training data/development" --out-dir ML/models
+PYTHONPATH=ML ML/.venv-runtime/bin/python ML/train_static.py \
+  --records "ML training data/content-static/train.json" --out-dir ML/models
+```
+
+Evaluate PE models with distinct, labeled validation and test JSON arrays in
+the same record shape accepted by `train_static.py` (`modality: "pe"`, integer
+`label`, and a PE analyzer `report`). Threshold selection uses validation data;
+test data is used only for final metrics. Provide training records too to check
+for SHA-256 overlap with both evaluation partitions:
+
+```bash
+PYTHONPATH=ML ML/.venv-runtime/bin/python ML/evaluate_pe_static.py \
+  --model ML/models/static_pe.joblib \
+  --train-records "path/to/train.json" \
+  --validation-records "path/to/validation.json" \
+  --test-records "path/to/untouched-test.json" \
+  --out "path/to/pe-evaluation.json"
+```
+
+The current PE handoff's historical-test partition has already informed
+development and must not be presented as a fresh independent evaluation. The
+PE labels are unverified publisher-source categories; a zero SHA overlap does
+not establish malware-family independence or label correctness.
+
+If the processed Office records are missing, build them from the downloaded
+labeled archive (the ZIP is read in place; samples are not executed or
+extracted):
+
+```bash
+PYTHONPATH=ML ML/.venv-runtime/bin/python ML/prepare_content_corpus.py \
+  --archive "/path/to/Malicious MS Office documents dataset.zip" \
+  --out-dir "ML training data/content-static" --workers 4
+```
+
+Evaluate the content classifier with the validation partition for threshold
+selection and the untouched test partition for reporting:
+
+```bash
+PYTHONPATH=ML ML/.venv-runtime/bin/python ML/evaluate_static.py \
+  --model ML/models/static_content.joblib \
+  --validation-records "ML training data/content-static/validation.json" \
+  --test-records "ML training data/content-static/test.json" \
+  --manifest "ML training data/content-static/manifest.csv" \
+  --out "ML training data/content-static/evaluation-v3.json"
+```
+
+The latest Office evaluation selected threshold 0.427 on validation but made no
+difference to test predictions versus the 0.5 default, so the trained model
+retains 0.5. Test performance was 92.6% accuracy and 0.978 ROC-AUC overall;
+`.xls` accuracy was 68.0% with 40.0% malicious recall. This corpus has folder
+labels that were not independently adjudicated and no malware-family metadata;
+the SHA-deduplicated random split does not establish family-independent or
+current-threat performance. Lowering the threshold increases benign `.xls`
+false positives, so the current threshold remains unchanged.
+
 ## Tests
 
 Six modules contain 39 tests:
@@ -126,10 +201,14 @@ Fresh 2026-11-19 results appear in [Prototype Status](../prototype-status.md#ver
 
 ## Known limitations
 
-- No static malware classifier or backend `static_ml` stage.
-- No real dataset, trained artifact, model/dataset card, or reproducible real benchmark.
+- No model/dataset card or external benchmark for static malware detection.
+- Local static model artifacts and Office records are not committed.
+- Office `.xls` detection is weak and family-independent validation is unavailable.
 - No held-out-family result.
 - No feature-importance export or calibration workflow.
+- PE threshold selection and held-out evaluation require separately prepared
+  labeled partitions; the new `evaluate_pe_static.py` provides the evaluation
+  path but does not create independent data or verify labels.
 - Random record splitting cannot establish independence between related real samples/families.
 - Live behavioral input depends on a sandbox whose transfer/export/containment path is unverified.
 
@@ -137,9 +216,9 @@ Fresh 2026-11-19 results appear in [Prototype Status](../prototype-status.md#ver
 
 1. Create real dataset/model cards with licenses, counts, families, hashes, and split policy.
 2. Add family-aware/temporal leakage controls and immutable evaluation artifacts.
-3. Implement the separate static-PE ML contract and stage.
-4. Export interpretable model evidence and calibration results.
-5. Harden/authenticate the service and verify it with inert live sandbox output.
+3. Improve Office `.xls` evidence and labels; validate PE using a held-out cohort.
+4. Add model cards, versioned artifact handling, feature importance, and reproducible calibration.
+5. Harden/authenticate the behavioral service and verify it with inert live sandbox output.
 
 ## Related documentation
 
