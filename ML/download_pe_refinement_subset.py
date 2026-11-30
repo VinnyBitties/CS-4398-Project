@@ -28,12 +28,14 @@ from download_pe_subset import (
 
 DEFAULT_OUT = Path("ML training data/pe-refinement")
 MAX_ARCHIVE_BYTES = 100 * 1024 * 1024
-# Fresh targeted evaluation: 30 PortableApps and 30 malware validation records,
-# plus 70 of each for test. The diagnostic targets the observed false-positive
+# Fresh targeted evaluation after adding independent, signed publisher samples:
+# 20 PortableApps and 20 malware validation records, plus up to 19 PortableApps
+# and 26 malware records for test. Duplicate archives may reduce benign counts.
+# The diagnostic targets the observed false-positive
 # source group; it is not a broad external benchmark.
 PLAN = {
-    (0, "PortableApps"): {"validation": 30, "test": 70},
-    (1, "malware_samples"): {"validation": 30, "test": 70},
+    (0, "PortableApps"): {"validation": 20, "test": 19},
+    (1, "malware_samples"): {"validation": 20, "test": 26},
 }
 
 
@@ -46,11 +48,20 @@ def source_group(path: str) -> str:
 
 def candidates_by_group(root: Path, existing_manifest: Path, seed: int) -> dict[tuple[int, str], list[dict[str, Any]]]:
     used_hashes, used_archives = load_used_provenance(root)
-    if existing_manifest.is_file():
-        with existing_manifest.open(newline="", encoding="utf-8") as stream:
+    manifests = [existing_manifest,
+                 root / "ML training data/pe-refinement/manifest.csv",
+                 root / "ML training data/pe-official/manifest.csv"]
+    for manifest in manifests:
+        if not manifest.is_file():
+            continue
+        with manifest.open(newline="", encoding="utf-8") as stream:
             for row in csv.DictReader(stream):
-                used_hashes.add(row["sample_sha256"].lower())
-                used_archives.add(row["archive_repo_path"].lower())
+                digest = row.get("sample_sha256", "").lower()
+                if digest:
+                    used_hashes.add(digest)
+                archive = row.get("archive_repo_path", "").lower()
+                if archive:
+                    used_archives.add(archive)
 
     result = {}
     for (label, group), _counts in PLAN.items():
@@ -125,9 +136,13 @@ def main() -> None:
         if len(selected_hashes) != len(records):
             raise ValueError("progress checkpoint has duplicate sample hashes")
         excluded_hashes, _ = load_used_provenance(root)
-        if prior_manifest.is_file():
-            with prior_manifest.open(newline="", encoding="utf-8") as stream:
-                excluded_hashes.update(row["sample_sha256"].lower() for row in csv.DictReader(stream))
+        for manifest in (prior_manifest,
+                         root / "ML training data/pe-refinement/manifest.csv",
+                         root / "ML training data/pe-official/manifest.csv"):
+            if manifest.is_file():
+                with manifest.open(newline="", encoding="utf-8") as stream:
+                    excluded_hashes.update(row.get("sample_sha256", "").lower()
+                                           for row in csv.DictReader(stream))
         checkpoint_paths = {row["archive_repo_path"] for row in records}
         audit_path = out_dir / "download-audit.jsonl"
 

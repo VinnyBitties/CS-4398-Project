@@ -30,6 +30,10 @@ The behavioral workflow's synthetic records are not malware-detection evidence. 
 | `ML/download_pe_refinement_subset.py` | Selects a fresh PortableApps-focused PE evaluation cohort |
 | `ML/build_pe_refinement_training.py` | Adds prior PortableApps validation records to an experimental PE train set |
 | `ML/evaluate_pe_static.py` | Validation threshold selection, PE test metrics, and SHA overlap audit |
+| `ML/download_official_pe_corpus.py` | Downloads hash-deduplicated PEs from publisher-controlled archives |
+| `ML/verify_official_pe_corpus.py` | Checks Authenticode signatures and selects a publisher-balanced benign set |
+| `ML/prepare_official_pe_training.py` | Runs the project analyzer and exports signed benign PE records |
+| `ML/build_pe_official_training.py` | Combines prior training rows with publisher-signed benign PE records |
 
 Exact commands and cautions are in [ML/SYNTHETIC_DATA.md](../../ML/SYNTHETIC_DATA.md).
 
@@ -222,6 +226,63 @@ unverified source-derived labels and no family-level separation. The
 experimental model remains a local artifact in the ignored refinement
 directory; it has not replaced the project's active model. The experiment
 files and reports are under `ML training data/pe-refinement/`.
+
+### Publisher-signed benign PE expansion
+
+A separate corpus was collected from Microsoft Sysinternals Nano, the
+Notepad++ 8.9.9.1 x64 portable release, and VideoLAN VLC 3.0.24 x64. The
+Notepad++ archive matched its release-published SHA-256, and the VLC archive
+matched VideoLAN's SHA-256 sidecar. All selected PE files also passed
+Authenticode signature and certificate-chain verification for the expected
+publisher. After hash deduplication against the existing development and PE
+evaluation corpora, 46 files were selected for training: 20 Microsoft, 6
+Notepad++, and 20 VideoLAN files. The larger downloaded inventory is not
+automatically considered benign training data; signature verification and a
+per-publisher cap limit the selected set.
+
+The new training set contains 363 records: the original 287 development
+records, 30 PortableApps benign records used in the previous refinement, and
+these 46 publisher-signed files. Its local model artifact is
+`ML training data/pe-official/models/static_pe.joblib`; it has not replaced
+`ML/models/static_pe.joblib`.
+
+For a new comparison, a fresh Thcrull cohort excluded the earlier holdout,
+refinement cohort, and signed publisher files. It contains 20 benign and 20
+malicious validation records, plus 19 benign PortableApps and 26 malicious
+test records. All 85 files analyzed successfully and the SHA-256 overlap
+audit across training/validation/test was zero. At the validation-selected
+threshold, the existing model reached 53.4% test balanced accuracy, 0.510
+ROC-AUC, and 38.5% malicious recall, with 6 false positives among 19 benign
+files. The expanded model reached 59.5% balanced accuracy, 0.694 ROC-AUC, and
+76.9% malicious recall, with 11/19 benign false positives. At the default 0.5
+threshold, the baseline had 16/19 benign false positives and 84.6% malicious
+recall; the expanded model had 11/19 and 76.9%, respectively. This shows
+better ranking on this small, fresh cohort, but the benign false-positive
+rate remains high and does not justify activating the model. Labels and
+sample-family independence remain limitations.
+
+The new data and result files are ignored by Git and stay under
+`ML training data/pe-official/` and `ML training data/pe-official-evaluation/`.
+The publisher sources are [Microsoft Sysinternals](https://learn.microsoft.com/en-us/sysinternals/downloads/sysinternals-suite),
+[Notepad++ official releases](https://github.com/notepad-plus-plus/notepad-plus-plus/releases),
+and the [VideoLAN release directory](https://download.videolan.org/pub/vlc/last/win64/).
+
+Rebuild the publisher corpus locally with `osslsigncode` available on PATH and
+Microsoft code-signing roots available through `mscerts`:
+
+```bash
+python3 ML/download_official_pe_corpus.py
+ML/.venv-runtime/bin/python -m pip install mscerts
+python3 ML/verify_official_pe_corpus.py \
+  --osslsigncode /path/to/osslsigncode \
+  --ca-file "ML/.venv-runtime/lib/python3.12/site-packages/mscerts/cacert.pem"
+ML/.venv-runtime/bin/python ML/prepare_official_pe_training.py
+ML/.venv-runtime/bin/python ML/build_pe_refinement_training.py
+ML/.venv-runtime/bin/python ML/build_pe_official_training.py
+PYTHONPATH=ML ML/.venv-runtime/bin/python ML/train_static.py \
+  --records "ML training data/pe-official/train.json" \
+  --out-dir "ML training data/pe-official/models"
+```
 
 If the processed Office records are missing, build them from the downloaded
 labeled archive (the ZIP is read in place; samples are not executed or
