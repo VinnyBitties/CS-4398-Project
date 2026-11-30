@@ -61,6 +61,11 @@ input:not([type="file"]):focus-visible { outline:2px solid #956516; outline-offs
 .popup-overlay { z-index:20; padding:16px; overflow:auto; grid-template-columns:minmax(0,420px); }
 .popup-content { width:min(420px,100%); max-height:calc(100dvh - 32px); overflow:auto; padding:14px; border:3px outset #eee; border-radius:0; background:#e4d6b7; box-shadow:4px 4px #222; }
 .popup-title { text-align:left; }
+.threat-dialog { width:min(560px,100%); }
+.threat-dialog h3 { margin:16px 0 6px; font:bold 18px "Times New Roman",serif; }
+.threat-dialog p { margin:10px 0; }
+.threat-dialog .threat-ad-label { padding:8px; border:2px inset #eee; background:#fff5d9; overflow-wrap:anywhere; }
+.threat-dialog .threat-reassurance { padding:10px; border:3px double #005000; background:#e5ffe5; color:#173d17; }
 .popup-input { text-align:left; margin:12px 0; }
 .popup-input input { width:100%; margin-top:6px; border-radius:0; }
 .popup-buttons { margin-top:20px; gap:12px; }
