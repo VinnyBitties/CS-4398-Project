@@ -73,6 +73,12 @@
       schema: typeof staticReport.feature_schema_version === "string" ? staticReport.feature_schema_version : null,
       reason: typeof staticReport.reason === "string" ? staticReport.reason : null,
     } : null;
+    const llmReport = report(sample, "llm");
+    const llm = llmReport ? {
+      status: typeof llmReport.explanation_status === "string" ? llmReport.explanation_status : "not_generated",
+      text: typeof llmReport.explanation === "string" && llmReport.explanation.trim() ? llmReport.explanation.trim() : null,
+      error: typeof llmReport.explanation_error === "string" ? llmReport.explanation_error : null,
+    } : null;
     return {
       name: name(sample), active: active(sample), telemetry, risk,
       level: risk !== null && typeof ml.risk_level === "string" ? ml.risk_level : "Unavailable",
@@ -84,6 +90,7 @@
       evidence: ml && Array.isArray(ml.evidence) ? ml.evidence.filter(value => typeof value === "string") : [],
       signatureMatch, signatureName,
       staticMl,
+      llm,
       synthetic: Boolean(telemetry.source && telemetry.source.metadata && telemetry.source.metadata.synthetic === true),
       stages: STAGES.map(([key, label]) => {
         const result = stage(sample, key);

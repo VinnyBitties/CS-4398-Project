@@ -90,7 +90,13 @@ def explain(llm_analyzer, report):
             "explanation_status": "error",
             "explanation_error": f"{type(exc).__name__}: {exc}",
         }
-    return {"explanation": explanation, "explanation_status": "generated"}
+    if not isinstance(explanation, str) or not explanation.strip():
+        return {
+            "explanation": None,
+            "explanation_status": "error",
+            "explanation_error": "The LLM returned an empty explanation (it may have hit max_tokens).",
+        }
+    return {"explanation": explanation.strip(), "explanation_status": "generated"}
 
 
 if __name__ == "__main__":

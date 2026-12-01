@@ -217,6 +217,21 @@
       text("static-ml-source", `Source: ${source} · threshold ${percent(staticMl.threshold ?? 0.5)}% · schema ${staticMl.schema || "unavailable"}`);
     }
 
+    const llm = vm.llm;
+    const llmStage = vm.stages.find(stage => stage.key === "llm");
+    if (llm && llm.text) {
+      badge($("llm-status"), "complete", "Generated");
+      text("llm-explanation", llm.text);
+      text("llm-note", "Generated from this scan's evidence. Verify before acting on it.");
+    } else {
+      badge($("llm-status"), "not_run", llmStage && llmStage.status === "running" ? "Running" : "Unavailable");
+      text("llm-explanation", llmStage && ["pending", "running"].includes(llmStage.status)
+        ? "The explanation will appear when the LLM stage finishes."
+        : "No AI explanation for this scan.");
+      text("llm-note", llm ? (llm.error || `Status: ${llm.status}`)
+        : llmStage && llmStage.error ? llmStage.error : "The LLM stage did not run (is LLM_DIR set?).");
+    }
+
     $("signature-alert").hidden = vm.signatureMatch !== true;
     text("signature-alert",
       `Known signature matched${vm.signatureName ? ": " + vm.signatureName : ""}. Review this finding separately from the behavioral score.`);
