@@ -70,7 +70,10 @@ def generate_llm_explanation(report):
                 "content": prompt,
             },
         ],
-        max_tokens=500,
+        # gpt-oss is a reasoning model: its hidden reasoning counts toward this
+        # limit, so 500 left little or nothing for the written explanation.
+        max_tokens=2000,
+        reasoning_effort="low",
     )
 
     return response.choices[0].message.content
