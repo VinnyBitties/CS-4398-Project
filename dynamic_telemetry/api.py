@@ -1,136 +1,93 @@
+#!/usr/bin/env python3
 import os
-import time
-import uuid
 import shutil
-import subprocess
-from typing import List, Dict, Any
+import uuid
+import time
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.responses import JSONResponse
-import Evtx.Evtx as evtx
-import xml.etree.ElementTree as ET
+
+# Import orchestration and telemetry parsing functions from detonate.py
+from detonate import push_file, exec_guest, pull_file, revert_snapshot, parse_telemetry, qga
 
 app = FastAPI(
     title="Malware Sandbox Detonation Engine",
-    description="Automated nested KVM/QEMU dynamic detonation and behavioral telemetry engine.",
+    description="Automated headless Windows detonation and Sysmon telemetry extraction API",
     version="1.0.0"
 )
 
-DOMAIN = "win10-sandbox"
-SNAPSHOT = "clean-hardened-sysmon"
-UPLOAD_DIR = "/home/Coinflippers/sandbox_uploads"
+UPLOAD_DIR = os.path.expanduser("~/sandbox_uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
-
-def run_cmd(cmd: List[str]) -> str:
-    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    if res.returncode != 0:
-        raise RuntimeError(f"Command failed: {' '.join(cmd)}\nError: {res.stderr.strip()}")
-    return res.stdout.strip()
-
-def guest_exec(command_str: str) -> None:
-    run_cmd(["virsh", "qemu-agent-command", DOMAIN,
-             f'{{"execute":"guest-exec", "arguments":{{"path":"cmd.exe", "arg":["/c", "{command_str}"]}}}}'])
-
-def revert_snapshot() -> None:
-    run_cmd(["virsh", "snapshot-revert", DOMAIN, SNAPSHOT])
-
-def parse_sysmon_evtx(filepath: str) -> Dict[str, Any]:
-    events = {"processes": [], "network": [], "dns": [], "file_drops": [], "registry": []}
-    if not os.path.exists(filepath):
-        return events
-    try:
-        with evtx.Evtx(filepath) as log:
-            for record in log.records():
-                root = ET.fromstring(record.xml())
-                ns = {"ns": "http://schemas.microsoft.com/win/2004/08/events/event"}
-                eid_elem = root.find(".//ns:System/ns:EventID", ns)
-                if eid_elem is None or not eid_elem.text:
-                    continue
-                eid = eid_elem.text
-                data = {d.get("Name"): d.text for d in root.findall(".//ns:EventData/ns:Data", ns)}
-                
-                if eid == "1":
-                    events["processes"].append({
-                        "image": data.get("Image"),
-                        "command_line": data.get("CommandLine"),
-                        "parent": data.get("ParentImage"),
-                        "pid": data.get("ProcessId")
-                    })
-                elif eid == "3":
-                    events["network"].append({
-                        "image": data.get("Image"),
-                        "dest_ip": data.get("DestinationIp"),
-                        "dest_port": data.get("DestinationPort")
-                    })
-                elif eid == "22":
-                    events["dns"].append({
-                        "query": data.get("QueryName"),
-                        "results": data.get("QueryResults")
-                    })
-                elif eid == "11":
-                    events["file_drops"].append({
-                        "target_filename": data.get("TargetFilename"),
-                        "image": data.get("Image")
-                    })
-                elif eid in ["12", "13"]:
-                    events["registry"].append({
-                        "target_object": data.get("TargetObject"),
-                        "details": data.get("Details")
-                    })
-    except Exception as e:
-        events["parse_error"] = str(e)
-    return events
 
 @app.get("/health")
 def health_check():
+    """Verify that the VM agent is responsive and healthy."""
     try:
-        run_cmd(["virsh", "qemu-agent-command", DOMAIN, '{"execute":"guest-ping"}'])
-        return {"status": "ready", "vm": DOMAIN, "snapshot_target": SNAPSHOT}
+        qga("guest-ping")
+        return {"status": "ready", "vm": "win10-sandbox", "agent": "connected"}
     except Exception as e:
-        return JSONResponse(status_code=503, content={"status": "degraded", "error": str(e)})
+        return {"status": "degraded", "vm": "win10-sandbox", "error": str(e)}
 
 @app.post("/detonate")
-async def detonate_sample(file: UploadFile = File(...), timeout: int = Form(15)):
-    job_id = str(uuid.uuid4())
-    safe_filename = "".join(c for c in file.filename if c.isalnum() or c in "._-")
-    host_sample_path = os.path.join(UPLOAD_DIR, f"{job_id}_{safe_filename}")
-    host_evtx_path = os.path.join(UPLOAD_DIR, f"{job_id}_sysmon.evtx")
+async def detonate_sample(
+    file: UploadFile = File(...),
+    timeout: int = Form(default=15)
+):
+    """
+    Accepts an uploaded file from the web UI, triggers VM detonation,
+    and returns the structured telemetry JSON.
+    """
+    job_id = str(uuid.uuid4())[:8]
+    clean_name = os.path.basename(file.filename).replace(" ", "_") 
+    safe_filename = f"{job_id}_{clean_name}"
+    "{job_id}_{os.path.basename(file.filename)}"
+    local_path = os.path.join(UPLOAD_DIR, safe_filename)
+    evtx_path = os.path.join(UPLOAD_DIR, f"{job_id}_telemetry.evtx")
     guest_sample_path = f"C:\\Tools\\{safe_filename}"
+    guest_evtx_path = "C:\\Tools\\run.evtx"
 
-    with open(host_sample_path, "wb") as buffer:
+    # 1. Save uploaded file to host disk
+    with open(local_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
     try:
-        revert_snapshot()
-        time.sleep(1)
+        # 2. Check VM Agent
+        qga("guest-ping")
 
-        run_cmd(["virsh", "qemu-agent-command", DOMAIN,
-                 f'{{"execute":"guest-exec", "arguments":{{"path":"cmd.exe", "arg":["/c", "certutil -decode"]}}}}'])
+        # 3. Stage file into Windows guest
+        push_file(local_path, guest_sample_path)
 
-        guest_exec(f'cmd.exe /c start "" "{guest_sample_path}"')
+        # 4. Detonate headlessly
+        exec_guest("cmd.exe", ["/c", "start", "", guest_sample_path])
+
+        # 5. Wait for sample to run while Sysmon logs
         time.sleep(timeout)
 
-        guest_exec('wevtutil epl "Microsoft-Windows-Sysmon/Operational" C:\\Tools\\sysmon_dump.evtx /ow:true')
-        time.sleep(2)
+        # 6. Flush Sysmon logs to disk inside Windows
+        exec_guest(
+            "cmd.exe",
+            ["/c", f"wevtutil.exe epl Microsoft-Windows-Sysmon/Operational {guest_evtx_path} /ow:true"],
+            wait=True
+        )
 
-        telemetry = parse_sysmon_evtx(host_evtx_path)
+        # 7. Pull the raw EVTX back to host
+        pull_file(guest_evtx_path, evtx_path)
 
-        return {
-            "job_id": job_id,
-            "filename": safe_filename,
-            "timeout_seconds": timeout,
-            "summary": {
-                "process_count": len(telemetry["processes"]),
-                "network_count": len(telemetry["network"]),
-                "dns_count": len(telemetry["dns"]),
-                "file_drops_count": len(telemetry["file_drops"]),
-                "registry_count": len(telemetry["registry"])
-            },
-            "telemetry": telemetry
-        }
+        # 8. Parse binary logs into structured JSON
+        report = parse_telemetry(evtx_path)
+
+        # Attach execution metadata
+        report["job_id"] = job_id
+        report["original_filename"] = file.filename
+        report["timeout_seconds"] = timeout
+
+        return JSONResponse(content=report)
+
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=f"Detonation failed: {str(e)}")
+
     finally:
+        # 9. Always restore clean snapshot
         revert_snapshot()
-        for p in [host_sample_path, host_evtx_path]:
-            if os.path.exists(p):
-                os.remove(p)
+        # Clean up host staging payload
+        if os.path.exists(local_path):
+            os.remove(local_path)
