@@ -54,16 +54,17 @@ This is not a live commercial/community feed. There is no feed version, coverage
 `llm_analyzer.py` builds a prompt from supplied evidence and, when `GROQ_API_KEY` exists, calls Groq with:
 
 - Model: `openai/gpt-oss-20b`
-- `max_tokens`: 500
+- `max_tokens`: 2000
+- `reasoning_effort`: low
 - System instruction: remain grounded in supplied evidence and admit insufficiency
 
 The bridge treats explanation generation as optional:
 
 | `explanation_status` | Meaning |
 | --- | --- |
-| `generated` | Groq returned explanation text |
+| `generated` | Groq returned nonempty explanation text |
 | `skipped` | `GROQ_API_KEY` was not set |
-| `error` | Provider/import/network/key/rate-limit call failed |
+| `error` | Provider call failed or returned empty explanation text |
 | `not_generated` | Loaded component has no generator function |
 
 For `skipped`, `error`, and `not_generated`, the stage can still return demo threat intelligence and the prompt. Prompt/intelligence construction failures still fail the stage.

@@ -72,7 +72,7 @@ The backend accepts PE report schema 1.0.0 through 1.2.0. Recognized non-PE cont
 
 The backend posts multipart files to `<SANDBOX_URL>/detonate`, validates usable telemetry, normalizes known field variants, and calls `BEHAVIORAL_ML_URL`.
 
-The checked-in `dynamic_telemetry/api.py` does not yet demonstrate working guest sample transfer or EVTX export. Mock client/adapter tests are not live detonation or containment evidence.
+The checked-in dynamic service implements guest sample transfer and EVTX retrieval through QEMU Guest Agent. Live operation remains unverified. Mock client/adapter tests are not live detonation or containment evidence.
 
 ### LLM and demo intelligence
 

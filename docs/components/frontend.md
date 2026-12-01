@@ -26,6 +26,8 @@ The backend serves `website/` by default, keeping pages, API, and HttpOnly sessi
 
 The root page checks `GET /api/auth/me`. Login and registration call the corresponding backend endpoints; successful registration also creates a session. “No Sign In” enters the guest scope. The browser never stores the raw session token.
 
+On `app.coinflipdefense.com`, the landing page displays **Sign in with Google** and redirects to the same-origin endpoint `/api/auth/google`. The checked-in Express router has no Google route. The hosted endpoint requires separate deployment support and was not exercised in this audit.
+
 ### File or URL submission
 
 Home accepts click or drag-and-drop files from a documented extension list covering executables, Office, PDF, scripts, source, archives, shortcuts, and web content. Extension filtering is a picker/usability guard only; backend `file_type` detection from bytes is authoritative.
@@ -99,7 +101,7 @@ Remaining gaps include large inline Home scripts, alert-based validation, incomp
 ## Known limitations
 
 - The report stage summary omits `file_type` and `content_analysis`.
-- Content-analysis and LLM results do not have equivalent complete detail renderers.
+- The AI Explanation panel displays generated text or a running or unavailable state. Full content-analysis detail remains incomplete.
 - The PE renderer reports limited output for mock/legacy reports.
 - No capabilities endpoint tells the UI which optional stages are enabled.
 - No frontend build/lint/format system or accessibility suite is defined.

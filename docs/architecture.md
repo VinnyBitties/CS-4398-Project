@@ -99,7 +99,7 @@ Stages with `shouldRun()` that do not apply create no result row. A stage except
 
 `file_type` reads a bounded capture and identifies content from magic bytes, container structure, or text/extension heuristics. A misleading extension can produce warnings but does not control routing.
 
-Recognized PE/DOS formats go to the PE analyzer. Recognized non-PE content goes to `content_analysis`, which gathers format-specific evidence without executing the file. Unknown classifications run both evidence stages. `static_ml` follows and selects the PE or content model from the available reports; absent or incompatible models return unavailable instead of benign. Optional packages add macro-source and 7z/RAR/ISO inspection; absence of those packages is reported as reduced coverage rather than a benign result.
+Recognized PE/DOS formats go to the PE analyzer. Recognized non-PE content goes to `content_analysis`, which gathers format-specific evidence without executing the file. Unknown classifications run both `static_analysis` and `content_analysis`. `static_ml` follows and selects the PE or content model from the available reports; absent or incompatible models return unavailable instead of benign. Optional packages add macro-source and 7z/RAR/ISO inspection; absence of those packages is reported as reduced coverage rather than a benign result.
 
 ## Dashboard rendering boundary
 
@@ -109,7 +109,7 @@ The reports page separates stored results from display logic:
 - `reports.js` owns history, selection, polling, retry, and DOM updates.
 - `static-evidence.js` renders full PE contract evidence when present.
 
-The reports page lists signature, file-type detection, static/content analysis, static ML, sandbox, behavioral ML, and LLM stages. It renders the static score and detailed PE evidence; a full content-analysis and LLM detail viewer remains incomplete.
+The reports page lists signature, PE static analysis, static ML, sandbox, behavioral ML, and LLM stages. It renders the static score, detailed PE evidence, and an AI Explanation panel with generated text or availability status. Home shows file-type detection and content-analysis summaries.
 
 ## Data and persistence
 
@@ -130,7 +130,7 @@ See [Azure database notes](../backend/docs/azure-database.md) for the optional P
 
 The backend serializes calls to one configured sandbox service. `dynamic_telemetry/api.py` contains KVM/QEMU snapshot commands, QEMU Guest Agent command execution, Sysmon EVTX parsing, a `/health` endpoint, and `/detonate` orchestration.
 
-The committed source does not demonstrate a working sample transfer into the guest or EVTX export back to the host. It also does not prove network isolation, authentication, failure-safe reset, cleanup, or host containment. Therefore a successful import, mock test, or service startup is not live detonation or safety evidence. Do not execute real malware.
+The committed source implements QEMU Guest Agent file transfer and Sysmon EVTX retrieval. Live transfer, network isolation, authentication, failure-safe reset, cleanup, and host containment remain unverified. Therefore a successful import, mock test, or service startup is not live detonation or safety evidence. Do not execute real malware.
 
 ## Optional behavioral ML path
 

@@ -35,7 +35,7 @@ This record describes the project state as of 2026-11-29. Source, executable con
 | FR04 | Detonate unknown binaries in an isolated sandbox. | Partial | Client, pipeline stage, `dynamic_telemetry/api.py`, mock tests | Transfer, EVTX export, live execution, reset, network isolation, and containment unverified. |
 | FR05 | Compute a behavioral ML risk score from runtime activity. | Partial | Parser, heuristic/models, synthetic end-to-end test, sandbox adapter | No real artifact or dataset; live input depends on the unverified sandbox. |
 | FR06 | Generate an LLM report mapped to MITRE ATT&CK tactics. | Partial | Evidence adapter, demo intelligence, bridge, optional Groq explanation | No ATT&CK mapping, cited claims, production feed, or provider evaluation. |
-| FR07 | Display scores, telemetry, and reports in one dashboard. | Partial | Paged history, static ML score, stage state, behavioral summary, signature state, detailed PE viewer | Detailed content-analysis and LLM views remain incomplete. |
+| FR07 | Display scores, telemetry, and reports in one dashboard. | Partial | Paged history, static ML score, stage state, behavioral summary, signature state, detailed PE viewer, AI explanation | Reports omits file-type and content-analysis rows from its stage summary. |
 | FR08 | Log historical scan results for benchmarking and validation. | Implemented | Samples/jobs/results persistence, account scoping, paged API and history UI | No benchmark/export workflow consumes the history. |
 
 ## Nonfunctional requirements
@@ -58,7 +58,7 @@ With optional service variables empty, the backend can:
 4. Queue jobs and expose status/history.
 5. Check the safe local signature catalog.
 6. Identify file content from bytes.
-7. Run available static analyzers, then score with the matching PE or content model when its artifact is present. Unknown classifications run both evidence stages.
+7. Run available static analyzers, then score with the matching PE or content model when its artifact is present. Unknown classifications run both `static_analysis` and `content_analysis`.
 8. Render history, stage state, static scores, behavioral availability, and PE evidence when available.
 
 This demonstrates orchestration and evidence handling, not detection efficacy.
@@ -132,7 +132,7 @@ No mock, synthetic, or unit test replaces a live sandbox containment review or l
 
 ## Deferred work by priority
 
-1. Resolve and test sandbox sample transfer and EVTX export with inert canaries.
+1. Validate sandbox sample transfer and EVTX export with inert canaries.
 2. Independently validate containment, network policy, reset, cleanup, and handling before real detonation.
 3. Improve and independently review static labels/evidence, especially `.xls`, and add family-aware validation where provenance permits.
 4. Document the static models and make artifact rebuilding/distribution part of setup.

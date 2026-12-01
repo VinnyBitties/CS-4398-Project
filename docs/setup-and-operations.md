@@ -165,8 +165,8 @@ Do not copy the committed address as a default. A development operator would nee
 
 1. Dedicated Linux virtualization host and hardened Windows guest.
 2. Exact VM/snapshot identity and a proven revert procedure.
-3. A sample-transfer mechanism that does not expose host shares or credentials.
-4. A verified EVTX export mechanism from guest to host.
+3. Validation that guest-agent sample transfer keeps host shares and credentials inaccessible.
+4. Verification that the guest-to-host EVTX export produces the file read by the parser.
 5. Network isolation/simulation policy and egress tests.
 6. Authentication, upload limits, resource limits, cleanup, logging, and retention.
 7. Inert end-to-end canary tests proving transfer, execution, telemetry, and reset.

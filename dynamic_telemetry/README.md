@@ -2,21 +2,22 @@
 
 `dynamic_telemetry/api.py` is an environment-specific FastAPI prototype for KVM/QEMU snapshot control and Sysmon EVTX parsing. It is intended to back Sentinel's optional `sandbox` stage.
 
-> **Safety:** Do not execute real malware. The committed source does not yet demonstrate working sample transfer into the guest, EVTX export back to the host, network isolation, failure-safe reset, cleanup, or containment.
+> **Safety:** Do not execute real malware. Guest file transfer and EVTX export are implemented. Live operation, network isolation, failure-safe reset, cleanup, and containment remain unverified.
 
 ## Included files
 
 | File | Purpose |
 | --- | --- |
-| `dynamic_telemetry/api.py` | `/health`, `/detonate`, virsh/QEMU Guest Agent commands, snapshot revert, EVTX parsing |
+| `dynamic_telemetry/api.py` | `/health`, `/detonate`, request handling |
+| `dynamic_telemetry/detonate.py` | Guest-agent file transfer, snapshot revert, and EVTX parsing |
 | `dynamic_telemetry/client_example.py` | Simple environment-specific API client |
 | `dynamic_telemetry/requirements.txt` | FastAPI, Uvicorn, multipart, `python-evtx`, requests |
 | `dynamic_telemetry/sandbox-api.service` | Example systemd service definition |
 
-## Intended endpoints
+## Endpoints
 
 - `GET /health` checks QEMU Guest Agent reachability.
-- `POST /detonate` accepts multipart field `file` and form field `timeout`, then intends to return summary counts plus process, network, DNS, file, and registry telemetry.
+- `POST /detonate` accepts multipart field `file` and form field `timeout`, and returns summary counts and available process, network, DNS, file, registry, and remote-thread telemetry.
 
 The backend appends `/detonate` to `SANDBOX_URL` and serializes calls for a single-VM design.
 
@@ -36,9 +37,7 @@ Before starting a service, replace hard-coded values with reviewed configuration
 
 ## Current source gaps
 
-Source inspection on 2026-11-19 found no host-to-guest sample copy and no guest-to-host EVTX copy. The guest command references `C:\Tools\<filename>`, while the upload remains in a host staging directory; the parser reads a generated host EVTX path that no code populates. Therefore live detonation and telemetry collection are not verified.
-
-The snapshot-revert calls and QEMU Guest Agent channel express the intended control plane, but they do not prove network isolation or host containment.
+The service copies the upload into the guest, retrieves the exported Sysmon EVTX, and parses it. Cleanup attempts snapshot revert before host-upload deletion. The service retains the EVTX on the host. Live transfer, recovery, and containment remain unverified.
 
 ## Dependency installation for inert development
 
@@ -50,7 +49,7 @@ source .venv/bin/activate
 python -m pip install -r dynamic_telemetry/requirements.txt
 ```
 
-Do not run `uvicorn` against an unreviewed VM/network or expose it publicly. After the transfer/export path is implemented, start with inert canary files and prove every lifecycle/cleanup step before considering broader testing.
+Do not run `uvicorn` against an unreviewed VM/network or expose it publicly. Start with inert canary files and prove every lifecycle/cleanup step before considering broader testing.
 
 ## Backend configuration after validation
 

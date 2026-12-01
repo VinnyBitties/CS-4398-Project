@@ -29,6 +29,8 @@ Event tables display returned details, which may be a subset of the totals;
 large tables load another 100 rows when requested. No event timeline is shown
 because the current parser does not supply event timestamps.
 
+The **AI Explanation** panel displays generated text when the optional LLM stage supplies it. Otherwise it shows availability information and includes an explanation error when available.
+
 Active scans refresh every two seconds. Polling stops for terminal jobs, pauses
 when the tab is hidden, and pauses on request failures with a Retry button.
 History refresh is manual. An absent stage is Pending during a running job or

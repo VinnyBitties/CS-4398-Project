@@ -2,15 +2,13 @@
 
 Sentinel is a CS 4398 malware-analysis research prototype. It accepts files or URLs, records each scan, runs the analysis stages enabled for that submission, and exposes progress and stored evidence through an Express API and browser dashboard.
 
-Sentinel is a CS 4398 malware-analysis research prototype, not a production antivirus, EDR, or validated malware sandbox.
-
 > **Safety warning:** Do not execute real malware with this repository. Use inert fixtures only. Although `dynamic_telemetry/` now contains sandbox-service source, sample transfer, EVTX export, network isolation, reset behavior, cleanup, and live containment have not been independently verified.
 
 ## Current prototype
 
 | Area | Status | Current capability |
 | --- | --- | --- |
-| Frontend dashboard | Partial | Account or guest access, multi-format upload and URL submission, progress, paged history, static ML scores, behavioral summaries, and detailed PE evidence. |
+| Frontend dashboard | Partial | Account or guest access, multi-format upload and URL submission, progress, paged history, static ML scores, behavioral summaries, detailed PE evidence, and an optional AI explanation. |
 | Backend API and orchestration | Partial | Sessions, uploads, SQLite/PostgreSQL storage, jobs, signatures, byte-based routing, PE/content analysis, PE and non-PE static ML, and optional sandbox, behavioral-ML, and LLM stages. |
 | Static PE detection | Implemented | Bounded PE metadata, imports, sections, entropy, strings, resources, optional offline reputation and YARA, and report schema 1.2.0. The code falls back to a mock unless the real analyzer is configured. |
 | Non-PE content analysis | Implemented | Detects file content and inspects Office, PDF, scripts, source, archives, shortcuts, and web formats for bounded static evidence. |
@@ -27,7 +25,7 @@ For a file submission, the default pipeline is:
 
 1. `signature` checks the file SHA-256 against the local demonstration catalog.
 2. `file_type` identifies content from bytes rather than trusting the extension.
-3. PE/DOS files use `static_analysis`; recognized non-PE files use `content_analysis`. Unknown classifications run both evidence stages.
+3. PE/DOS files use `static_analysis`; recognized non-PE files use `content_analysis`. Unknown classifications run both `static_analysis` and `content_analysis`.
 4. `static_ml` scores the applicable PE or content report when its matching local model artifact is available.
 5. When `SANDBOX_URL` is configured, `sandbox` runs and its usable telemetry is sent to `behavioral_ml`.
 6. When `LLM_DIR` is configured, `llm` runs last over bounded earlier-stage evidence and indicators.
@@ -91,7 +89,7 @@ The example configuration uses `malware_detection/analyze.py` for PE evidence an
 
 ## Optional analysis paths
 
-The `file_type` stage routes recognized non-PE files to `content_analysis`, while the PE analyzer runs for PE/DOS or unknown fallback input. Unknown classifications run both evidence stages. Windows users should set `PYTHON_PATH` to `ML/.venv-runtime/Scripts/python.exe`.
+The `file_type` stage routes recognized non-PE files to `content_analysis`, while the PE analyzer runs for PE/DOS or unknown fallback input. Unknown classifications run both `static_analysis` and `content_analysis`. Windows users should set `PYTHON_PATH` to `ML/.venv-runtime/Scripts/python.exe`.
 
 ### Richer content analysis
 
@@ -111,7 +109,7 @@ Set `LLM_DIR=../llm-threat-intelligence` to enable the local bridge. Without `GR
 
 ### Dynamic service
 
-`dynamic_telemetry/api.py` is an environment-specific FastAPI/KVM/QEMU prototype. Do not point the backend at it for real malware until the transfer/export gaps and containment controls in [Dynamic Analysis](docs/components/dynamic-analysis.md) have been independently resolved and tested.
+`dynamic_telemetry/api.py` is an environment-specific FastAPI/KVM/QEMU prototype. Do not point the backend at it for real malware until the transfer/export behavior and containment controls in [Dynamic Analysis](docs/components/dynamic-analysis.md) have been independently verified.
 
 ## Verification
 

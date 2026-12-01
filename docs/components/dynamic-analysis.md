@@ -4,7 +4,7 @@
 
 The dynamic-analysis component is intended to execute authorized Windows samples inside an isolated, revertible VM, collect runtime telemetry, and return it for behavioral scoring and reporting. Its current status is **Partial** and **not safety-verified**.
 
-This branch now contains both the backend client/adapter and `dynamic_telemetry/api.py`, a FastAPI service with KVM/QEMU snapshot commands and Sysmon EVTX parsing. Source presence supersedes the old “service absent” description, but it does not prove working sample transfer, EVTX export, network isolation, live detonation, cleanup, or containment.
+The FastAPI service implements QEMU Guest Agent file transfer, Sysmon EVTX retrieval and parsing, and snapshot revert. The project has no recorded live detonation or containment verification.
 
 > **Safety:** Do not execute real malware. Use inert canary files only until the gaps below are fixed and an independent containment review passes.
 
@@ -12,7 +12,8 @@ This branch now contains both the backend client/adapter and `dynamic_telemetry/
 
 | Path | Responsibility |
 | --- | --- |
-| `dynamic_telemetry/api.py` | FastAPI health/detonation endpoints, virsh/QEMU Guest Agent calls, snapshot revert, EVTX parser |
+| `dynamic_telemetry/api.py` | FastAPI health and detonation endpoints |
+| `dynamic_telemetry/detonate.py` | QEMU Guest Agent file transfer, snapshot revert, and EVTX parsing |
 | `dynamic_telemetry/client_example.py` | Environment-specific health/detonation example |
 | `dynamic_telemetry/requirements.txt` | FastAPI/Uvicorn/multipart/EVTX/request dependencies |
 | `dynamic_telemetry/sandbox-api.service` | Example systemd unit |
@@ -21,29 +22,17 @@ This branch now contains both the backend client/adapter and `dynamic_telemetry/
 | `backend/src/pipeline/stages.js` | Optional sandbox/behavioral-ML gates |
 | `backend/test/sandboxStages.test.js` | Mock service/client/adapter/pipeline tests |
 
-## Intended service flow
+## Service flow in source
 
-1. `POST /detonate` stores the uploaded file under a generated host name.
-2. The service reverts a named libvirt domain to a named snapshot.
-3. QEMU Guest Agent commands start the configured guest path and export the Sysmon operational log.
-4. `python-evtx` parses process, network, DNS, file, and registry event IDs.
-5. The service returns summary counts and event arrays.
-6. A `finally` block attempts another snapshot revert and removes host staging files.
+1. The service stages the uploaded file on the host and checks guest-agent reachability.
+2. It copies the upload into the guest and starts it.
+3. It exports the Sysmon operational log, retrieves the EVTX onto the host, and parses it.
+4. It returns summary counts and event arrays.
+5. Cleanup attempts a snapshot revert before deleting the uploaded file.
 
-`GET /health` sends QEMU Guest Agent `guest-ping` and returns ready/degraded state.
+The service assumes the VM is in a known state before the request. The host retains the EVTX, and a failed revert can prevent deletion of the upload. Network isolation, authentication, upload limits, and resource controls require validation. Deployment paths and VM names are environment-specific.
 
-## Source-inspection gaps
-
-The committed implementation does not currently demonstrate the complete intended flow:
-
-- No code copies the uploaded host sample into `C:\Tools\...` inside the guest.
-- No code exports/copies the guest `sysmon_dump.evtx` into the generated host EVTX path before parsing.
-- The `certutil -decode` guest command has no source/destination arguments and is not a sample-transfer mechanism.
-- Network configuration, authentication, upload limits, resource controls, guest hardening, and host/guest credential boundaries are not defined in the repository.
-- Snapshot revert in `finally` is an intent, not proof of failure-safe recovery; an exception during cleanup can still leave uncertainty.
-- Deployment constants (domain, snapshot, service user, paths, address) are environment-specific.
-
-Until sample transfer and EVTX export are implemented and exercised, a live detonation/telemetry claim is unsupported.
+`GET /health` checks guest-agent reachability and reports ready or degraded state.
 
 ## Backend contract
 
@@ -52,7 +41,7 @@ When `SANDBOX_URL` is nonempty, the backend appends `/detonate` and sends:
 - Multipart field `file` containing the stored upload.
 - Form field `timeout` from `SANDBOX_DETONATION_SECONDS`.
 
-Expected output contains `summary` plus `telemetry` arrays for processes, network, DNS, file drops, and registry changes. The adapter accepts known raw/normalized variants and creates the behavioral-ML report.
+Expected output contains `summary` plus `telemetry` arrays for processes, network, DNS, file drops, registry changes, and remote threads. The adapter accepts known raw/normalized variants and creates the behavioral-ML report.
 
 Empty, malformed, or parse-failed telemetry causes the sandbox stage to fail. It is not scored as zero activity. Remote-thread data can remain uncaptured and is recorded with adapter notes.
 
@@ -95,17 +84,17 @@ No live VM test is recorded for 2026-11-19. The verification table in [Prototype
 | Control | Current evidence | Result |
 | --- | --- | --- |
 | Service source | FastAPI/KVM/QEMU/Sysmon code committed | Present |
-| Sample transfer | No working host-to-guest copy in source | Not verified |
-| EVTX export | No guest-to-host copy into parsed path | Not verified |
+| Sample transfer | Host-to-guest file copy is implemented | Not verified |
+| EVTX export | Guest-to-host EVTX copy is implemented | Not verified |
 | Network isolation | No committed network policy/test | Not verified |
-| Snapshot/reset | Revert commands in normal/finally paths | Source present; behavior not verified |
+| Snapshot/reset | Revert attempted during cleanup | Source present; behavior not verified |
 | Host containment | No independent review or canary evidence | Not verified |
 | One request at a time | In-process Node lock and mock test | Client boundary only |
 | Live telemetry | No recorded inert end-to-end run | Not verified |
 
 ## Next work
 
-1. Implement explicit, bounded sample transfer and EVTX export.
+1. Validate sample transfer and EVTX export with inert canaries and enforce staging bounds.
 2. Replace deployment constants with validated configuration and startup checks.
 3. Add authentication, size/resource limits, structured logs, and cleanup evidence.
 4. Prove network isolation and reset with inert canaries and forced failures.

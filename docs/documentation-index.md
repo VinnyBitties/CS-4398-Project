@@ -80,7 +80,7 @@ When behavior changes:
 2. Update `documentation-evidence.json` with current status, limitations, and evidence paths.
 3. Reconcile `prototype-status.md` plus affected setup/architecture sections.
 4. Update documentation integrity tests when a new interface or artifact must remain synchronized.
-5. Regenerate Word records with `python3 scripts/update_documentation_forms.py --source-root . --output-dir .`.
+5. The Word generator includes fixed November 19 narrative that can overwrite later corrections. Review its output in a temporary directory before replacing the maintained forms. Generate a candidate with `python3 scripts/update_documentation_forms.py --source-root . --output-dir <candidate-dir>`.
 6. Validate with `python3 scripts/update_documentation_forms.py --source-root . --output-dir . --check`.
 7. Run `python3 -m unittest discover -s tests/documentation -v`.
 

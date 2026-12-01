@@ -25,7 +25,7 @@
       "present_implementation": [
         "Static HTML, CSS, and browser JavaScript served by the backend or a separate development server.",
         "Registration, login, logout, guest access, multi-format file selection, drag-and-drop, URL submission, polling, and stage progress display are connected to backend APIs.",
-        "The reports page loads paged scan history, preserves selection in the URL, polls active scans, and renders signature, sandbox, behavioral-ML, and stage-failure summaries.",
+        "The reports page loads paged scan history, preserves selection in the URL, polls active scans, and renders signature, sandbox, behavioral-ML, and stage-failure summaries, plus optional AI explanation text.",
         "A dedicated renderer displays detailed stored PE evidence, including sections, imports, strings, resources, warnings, reputation, and YARA state when the real analyzer report is available."
       ],
       "interfaces": [
@@ -52,8 +52,8 @@
         "historical": []
       },
       "limitations": [
-        "The reports summary stage list omits the file_type and content_analysis stages, so those stages are not represented consistently on the detailed report page.",
-        "Detailed rendering is specialized for PE evidence and selected behavioral results; content-analysis and LLM reports do not have equivalent full viewers.",
+        "Reports omits file_type and content_analysis from its stage summary. Home displays non-PE evidence summaries.",
+        "Detailed rendering covers PE evidence, selected behavioral results, and LLM explanation text. Full content-analysis details remain incomplete.",
         "Client-side extension filtering is broader than before but remains a convenience list; server-side byte inspection is authoritative.",
         "Accessibility and cross-browser behavior have not been formally tested."
       ],
@@ -306,7 +306,7 @@
       },
       "limitations": [
         "No real-world dataset, trained model, model card, or retained evaluation output is committed; generated fixtures are synthetic development data.",
-        "The scripts do not implement a static-PE classifier for the malware_detection report.",
+        "PE and content classifiers have separate training and inference scripts. Model artifacts are local, and additional independent labeled evaluation is needed.",
         "Backend integration is behavioral only and requires the sandbox stage.",
         "Held-out-family evaluation has not been evidenced in this branch."
       ],
@@ -402,7 +402,7 @@
         "historical": []
       },
       "limitations": [
-        "The committed service does not demonstrate a working sample transfer into the guest or EVTX export back to the host, so live detonation and telemetry collection are not verified.",
+        "QEMU Guest Agent sample transfer and EVTX export are implemented in dynamic_telemetry/detonate.py. Live detonation and telemetry collection remain unverified.",
         "Network isolation, reset behavior under failure, credential boundaries, cleanup, and host containment are not verified.",
         "Deployment constants and the example service address are environment-specific and are not portable defaults.",
         "Remote-thread telemetry may be absent and is represented as zero with adapter notes."
@@ -635,7 +635,7 @@
         "backend/test/dashboardData.test.js",
         "backend/test/dashboard/reports.browser.test.js"
       ],
-      "gap": "History, behavioral summaries, and detailed PE evidence are integrated, but file_type/content_analysis and LLM output lack equivalent complete report views."
+      "gap": "History, behavioral summaries, detailed PE evidence, and LLM explanation text are integrated. Full content-analysis detail remains incomplete."
     },
     "FR08": {
       "requirement": "Log historical scan results for benchmarking and validation.",

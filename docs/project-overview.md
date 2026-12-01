@@ -46,7 +46,7 @@ This remains the target layered architecture. PE and content static ML are integ
 | FR04 | Detonate unknown binaries in an isolated sandbox. | Partial | Client, pipeline stage, FastAPI/KVM/QEMU/Sysmon source, and mock tests exist; live operation and isolation are unverified. |
 | FR05 | Compute a behavioral ML risk score. | Partial | Parser, heuristic, synthetic data/training workflow, HTTP service, backend adapter, and tests exist; no real artifact and no verified live sandbox input. |
 | FR06 | Generate an LLM report mapped to MITRE ATT&CK tactics. | Partial | Bounded evidence, demo intelligence, and optional Groq explanation exist; ATT&CK mapping and citations do not. |
-| FR07 | Display scores, telemetry, and reports in one dashboard. | Partial | History, static ML scores, behavioral summaries, stage state, and PE detail are connected; some content-analysis and LLM views remain incomplete. |
+| FR07 | Display scores, telemetry, and reports in one dashboard. | Partial | History, static ML scores, behavioral summaries, stage state, PE detail, and optional AI explanations are connected. Full content-analysis detail remains incomplete. |
 | FR08 | Log scan history for benchmarking and validation. | Implemented | Database records, stage results, account/guest scoping, paged API, and connected history UI exist; benchmark export is absent. |
 
 ## Quality requirements
