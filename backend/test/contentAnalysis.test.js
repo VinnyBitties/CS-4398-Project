@@ -118,6 +118,21 @@ test("a PowerShell download-and-run script is flagged", { skip }, async () => {
   assert.deepEqual(byStage.content_analysis.report.indicators.ips, ["203.0.113.9"]);
 });
 
+test("a shell function with a nonrecursive background pipeline has no findings", { skip }, async () => {
+  const shell = [
+    "#!/bin/sh",
+    "show_message() {",
+    "  printf '%s\\n' ready | cat &",
+    "  wait",
+    "}",
+    "show_message",
+  ].join("\n");
+  const { byStage } = await scan(Buffer.from(shell), "hello.sh");
+  assert.equal(byStage.file_type.report.format, "shell");
+  assert.equal(byStage.static_analysis, undefined);
+  assert.deepEqual(ids(byStage.content_analysis), []);
+});
+
 test("C++ source with a process-injection sequence and shellcode is flagged", { skip }, async () => {
   const bytes = Array.from({ length: 200 }, (_, i) => `0x${(i % 256).toString(16).padStart(2, "0")}`).join(",");
   const cpp = [

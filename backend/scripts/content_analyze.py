@@ -489,6 +489,14 @@ SHELL_RULES = [
     rule("history_wipe", "medium", "Erases shell history.", r"(history\s+-c|unset\s+HISTFILE|>\s*~?/?\.bash_history)"),
 ]
 
+# Match a standalone definition and invocation. Anchoring to the whole script
+# keeps quoted examples and here-documents from looking like executable code.
+SHELL_FORK_BOMB_RE = re.compile(
+    r"(?P<function>:|[A-Za-z_][A-Za-z0-9_]*)[ \t]*\([ \t]*\)\s*\{\s+"
+    r"(?P=function)\s*\|\s*(?P=function)\s*&\s*\}[ \t]*(?:;|\n)\s*"
+    r"(?P=function)(?:[ \t]*;)?(?:[ \t]+#[^\r\n]*)?"
+)
+
 PYTHON_RULES = [
     rule("py_exec", "medium", "Runs a string as code.", r"\b(exec|eval)\s*\("),
     rule("py_b64_exec", "high", "Runs base64/marshal/zlib-decoded code.", r"(exec|eval)\s*\([^\n]{0,80}(b64decode|marshal\.loads|zlib\.decompress)"),
@@ -539,6 +547,13 @@ def analyze_script(data, fmt):
     elif fmt == "python":
         rules += PYTHON_RULES
     findings = apply_rules(text, rules) + obfuscation_findings(text)
+    if fmt == "shell":
+        commands = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#")).strip()
+        if SHELL_FORK_BOMB_RE.fullmatch(commands):
+            findings.append(finding(
+                "shell_fork_bomb", "high",
+                "Invokes a shell function that repeatedly launches two copies of itself in the background.",
+            ))
     details = {"lines": text.count("\n") + 1, "entropy": entropy(data[:MAX_SCAN_BYTES])}
     return findings, extract_indicators(text), details
 
