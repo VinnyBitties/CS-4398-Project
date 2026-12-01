@@ -173,7 +173,7 @@ test("a delayed previous scan cannot overwrite the selected scan's panels", asyn
   assert.match(page.url(), /sample_id=2/);
 });
 
-test("Home upload persists a scan and opens Reports through the real backend API", async t => {
+test("Home upload uses the backend serving the page on a nondefault port", async t => {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "sentinel-dashboard-"));
   const root = path.resolve(__dirname, "../../..");
   // Load backend modules only after isolating their database, uploads and services.
@@ -203,7 +203,6 @@ test("Home upload persists a scan and opens Reports through the real backend API
     fs.rmSync(temporary, { recursive: true, force: true });
   });
   const page = await context.newPage();
-  await page.addInitScript(() => { window.SENTINEL_API_BASE = location.origin; });
   const apiOrigin = `http://127.0.0.1:${apiServer.address().port}`;
   await page.goto(apiOrigin + "/dashboard/home.html");
   await page.locator('input[type="file"]').setInputFiles({ name: "synthetic-stored-fixture.exe", mimeType: "application/octet-stream", buffer: Buffer.from("Synthetic dashboard fixture; mock analyzer only.") });

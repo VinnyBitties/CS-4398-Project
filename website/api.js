@@ -1,11 +1,21 @@
 // Shared helpers for talking to the Sentinel backend.
 //
-// The PowerEdge site always uses its own origin. Local previews can override
-// the API address or use the development backend on port 3000.
+// The hosted site always uses its own origin. A local backend may serve the
+// dashboard on a different port, while a static preview can use port 3000.
 
 const hostedSite = location.hostname === "app.coinflipdefense.com";
-const API_BASE = hostedSite ? "" :
-	(window.SENTINEL_API_BASE ?? (location.port === "3000" ? "" : "http://localhost:3000"));
+const configuredApiBase = hostedSite ? "" :
+	(window.SENTINEL_API_BASE ?? (location.port === "3000" ? "" : null));
+let detectedApiBase;
+
+function getApiBase() {
+	if (configuredApiBase !== null) return configuredApiBase;
+	detectedApiBase ??= fetch("/api/health")
+		.then(async response => response.ok && (await response.json())?.service === "sentinel-backend"
+			? "" : "http://localhost:3000")
+		.catch(() => "http://localhost:3000");
+	return detectedApiBase;
+}
 
 // fetch() wrapper: sends JSON, always includes the session cookie, and
 // returns { ok, status, data } instead of throwing on HTTP errors.
@@ -19,7 +29,7 @@ async function api(path, { method = "GET", body, form } = {}) {
 		options.body = JSON.stringify(body);
 	}
 	try {
-		const res = await fetch(API_BASE + "/api" + path, options);
+		const res = await fetch((await getApiBase()) + "/api" + path, options);
 		const text = await res.text();
 		let data = null;
 		try { data = text ? JSON.parse(text) : null; } catch (_) { data = null; }
