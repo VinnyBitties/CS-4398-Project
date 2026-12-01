@@ -2,3 +2,17 @@
 sandbox_uploads/
 *.evtx
 *.pem
+ML/models/*
+!ML/models/static_pe.joblib
+!ML/models/static_content.joblib
+ML/.venv-runtime/
+ML training data/content-static/
+ML training data/pe-holdout/
+ML training data/pe-refinement/
+ML training data/pe-official/
+ML training data/pe-official-evaluation/
+ML training data/portableapps-official/
+
+# Python bytecode and cache directories
+__pycache__/
+*.py[cod]
