@@ -205,7 +205,8 @@ Fresh 2026-11-19 results appear in [Prototype Status](../prototype-status.md#ver
 - Local static model artifacts and Office records are not committed.
 - Office `.xls` detection is weak and family-independent validation is unavailable.
 - No held-out-family result.
-- No feature-importance export or calibration workflow.
+- No feature-importance export. Native Sysmon calibration and evaluation are
+  available through the [native ML validation workflow](native-ml-validation.md).
 - PE threshold selection and held-out evaluation require separately prepared
   labeled partitions; the new `evaluate_pe_static.py` provides the evaluation
   path but does not create independent data or verify labels.
@@ -217,7 +218,7 @@ Fresh 2026-11-19 results appear in [Prototype Status](../prototype-status.md#ver
 1. Create real dataset/model cards with licenses, counts, families, hashes, and split policy.
 2. Add family-aware/temporal leakage controls and immutable evaluation artifacts.
 3. Improve Office `.xls` evidence and labels; validate PE using a held-out cohort.
-4. Add model cards, versioned artifact handling, feature importance, and reproducible calibration.
+4. Add model cards, versioned artifact handling, and feature importance.
 5. Harden/authenticate the behavioral service and verify it with inert live sandbox output.
 
 ## Related documentation
