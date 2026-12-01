@@ -1,0 +1,14 @@
+# These bytes are part of the frozen native v3 measurement contract.
+ML/unified_features.py text eol=lf
+ML/native_features.py text eol=lf
+ML/native_features_semantic.py text eol=lf
+ML/native_release_features.py text eol=lf
+ML/native_v3_schema.json text eol=lf
+malware_detection/managed_metadata.py text eol=lf
+
+# Dashboard asset URLs include the digest of the served bytes.
+website/*.js text eol=lf
+website/dashboard/*.js text eol=lf
+website/dashboard/*.css text eol=lf
+website/*.css text eol=lf
+frontend/** text eol=lf

@@ -1,0 +1,43 @@
+"use strict";
+require("../helpers/testDb");
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+process.env.UPLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "cfd-auth-ui-"));
+const config = require("../../src/config");
+Object.assign(config, { googleClientId: "browser-fixture", googleClientSecret: "fixture-only", localLoginEnabled: false,
+  allowRegistration: false, requireAuthentication: true });
+const { createApp } = require("../../src/app");
+const { chromium } = require("playwright");
+
+test("existing group login design shows Google sign-in and calls its own origin", async (t) => {
+  const server = createApp().listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.DASHBOARD_BROWSER_PATH || undefined });
+  t.after(async () => { await browser.close(); await new Promise((resolve) => server.close(resolve)); await require("../../src/db").close(); });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1080 }, reducedMotion: "reduce" });
+  const errors = [], apiOrigins = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("request", (req) => { if (new URL(req.url()).pathname.startsWith("/api/")) apiOrigins.push(new URL(req.url()).origin); });
+  await page.addInitScript(() => { window.SENTINEL_API_BASE = location.origin; });
+  await page.goto(origin + "/");
+  await page.locator("#googleSignIn").waitFor({ state: "visible" });
+  assert.equal(await page.getByRole("heading", { name: "Coin Flip Defense", exact: true }).count(), 1);
+  assert.equal(await page.locator(".sign-in.retro-panel").count(), 1);
+  assert.equal(await page.locator("#username").isVisible(), false);
+  assert.equal(await page.locator("#accountCreator").isVisible(), false);
+  assert.equal(await page.getByRole("link", { name: "Continue as guest" }).isVisible(), false);
+  if (process.env.DASHBOARD_SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.DASHBOARD_SCREENSHOT_DIR, "login-desktop.png"), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  if (process.env.DASHBOARD_SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.DASHBOARD_SCREENSHOT_DIR, "login-mobile.png"), fullPage: true });
+  await page.route("**/api/auth/google", (route) => route.fulfill({ status: 200, contentType: "text/plain", body: "OAuth route reached" }));
+  await page.locator("#googleSignIn").click();
+  await page.waitForURL(origin + "/api/auth/google");
+  assert.ok(apiOrigins.length >= 3);
+  assert.ok(apiOrigins.every((value) => value === origin));
+  assert.deepEqual(errors, []);
+});

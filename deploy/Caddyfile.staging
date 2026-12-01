@@ -1,0 +1,8 @@
+{
+	admin off
+	auto_https disable_redirects
+}
+https://staging.coinflipdefense.com:8443 {
+	tls /etc/cfd-staging/tls/staging.crt /etc/cfd-staging/tls/staging.key
+	reverse_proxy app:3000
+}

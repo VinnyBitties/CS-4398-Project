@@ -4,40 +4,183 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>Coin Flip Defense</title>
-	<link rel="icon" type="image/svg+xml" href="icon.svg">
+	<link rel="icon" type="image/svg+xml" href="head.svg">
 	<link rel="stylesheet" href="style.css">
+	<link rel="stylesheet" href="retro.css">
+	<link rel="stylesheet" href="retro-pages.css">
+	<script src="retro-loading.js" defer></script>
 </head>
-<body>
-	<div class="sign-in">
-		<h1 class="name">CoinFlip Defense</h1>
-		<div id="loginstatus"></div>
-		<div class="infobox">
-			<div class="form-row">
-				<div for="username">Username</div>
-				<input type="text" id="username" class="form-input" name="username" placeholder="Enter username" autocomplete="off" required>
+<body class="login-page">
+	<main class="login-main" tabindex="-1">
+	<header class="page-heading" data-retro-render><div><p class="eyebrow">:: WELCOME TO OUR CYBER HEADQUARTERS ::</p><h1 class="name">Coin Flip Defense</h1><p class="muted">File scanning on the World Wide Web.</p></div></header>
+	<div class="welcome-strip" data-retro-render>★ MEMBERS &amp; VISITORS WELCOME ★</div>
+	<div class="ad-controls">
+		<p class="eyebrow">:: TOTALLY UNVERIFIED SPONSORED ADS ::</p>
+		<button type="button" id="toggleLinks" aria-expanded="true" aria-controls="loginAds">Hide ads</button>
+	</div>
+	<div class="ad-layout" id="loginAds">
+		<aside class="ad-column ad-column-left" aria-label="Left-side fictional advertisements">
+			<a href="#" dir="auto" class="ad-banner ad-banner--gold" data-retro-render><span class="ad-badge">!!! БЕСПЛАТНО !!!</span><strong>Вы выиграли миллион монет!</strong><span class="ad-pitch">Нажмите, пока приз не исчез</span><span class="ad-cta">ЗАБРАТЬ ПРИЗ »</span></a>
+			<a href="#" dir="auto" class="ad-banner ad-banner--red" data-retro-render><span class="ad-badge">限时优惠 • 免费</span><strong>恭喜！您是第 1,000,000 位访客！</strong><span class="ad-pitch">点击领取神秘大奖，机会难得</span><span class="ad-cta">立即领取！</span></a>
+			<a href="#" dir="auto" class="ad-banner ad-banner--pink" data-retro-render><span class="ad-badge">今だけ!! 0円</span><strong>謎の賞品が当たるチャンス！</strong><span class="ad-pitch">今すぐクリックして確認しよう</span><span class="ad-cta">ここをクリック »</span></a>
+			<a href="#" dir="auto" class="ad-banner ad-banner--blue" data-retro-render><span class="ad-badge">¡100% GRATIS!</span><strong>¡Has ganado un premio misterioso!</strong><span class="ad-pitch">Haz clic ya; quedan 3 segundos</span><span class="ad-cta">RECLAMAR PREMIO »</span></a>
+		</aside>
+		<div class="login-center">
+			<a href="#" dir="auto" class="ad-banner ad-banner--lime" data-retro-render><span class="ad-badge">ТОЛЬКО СЕГОДНЯ</span><strong>Секретный ускоритель компьютера</strong><span class="ad-pitch">Ваш модем будет... ну, быстрее!</span><span class="ad-cta">СКАЧАТЬ СЕЙЧАС »</span></a>
+			<div class="sign-in retro-panel" data-retro-render>
+				<h2 class="window-title">Member sign-in</h2>
+				<div id="loginstatus"></div>
+				<button id="googleSignIn" type="button" class="submit" onclick="location.assign('/api/auth/google')" hidden>Sign in with Google</button>
+				<div id="localSignIn" hidden>
+					<div class="infobox">
+						<div class="form-row">
+							<label for="username">Username</label>
+							<input type="text" id="username" class="form-input" name="username" placeholder="Enter username" autocomplete="off" required>
+						</div>
+						<div class="form-row">
+							<label for="password">Password</label>
+							<input type="password" id="password" class="form-input" name="password" placeholder="Enter password" required>
+						</div>
+					</div>
+					<button onclick="submitInfo()" class="submit">Log In</button>
+					<div class="non-sign-in">
+						<a href="" id="accountCreator">Create account</a>
+						<a href="dashboard/home.html?login=0">Continue as guest</a>
+					</div>
+				</div>
 			</div>
-			<div class="form-row">
-				<div for="password">Password</div>
-				<input type="password" id="password" class="form-input" name="password" placeholder="Enter password" required>
-			</div>
+			<a href="#" dir="auto" class="ad-banner ad-banner--violet" data-retro-render><span class="ad-badge">全网仅此一次！</span><strong>您的电脑急需神奇优化！</strong><span class="ad-pitch">点击查看惊人的秘密方法</span><span class="ad-cta">马上查看 »</span></a>
 		</div>
-		<button onclick="submitInfo()" class="submit">Log In</button>
-		<div class="non-sign-in">
-			<a>Create account</a>
-			<a href="dashboard/home.html?login=0">No Sign In</a>
+		<aside class="ad-column ad-column-right" aria-label="Right-side fictional advertisements">
+			<a href="#" dir="auto" class="ad-banner ad-banner--orange" data-retro-render><span class="ad-badge">特別ボーナス!!!</span><strong>無料で宇宙一のラッキー賞品</strong><span class="ad-pitch">このチャンスを逃さないで！</span><span class="ad-cta">賞品をゲット »</span></a>
+			<a href="#" dir="auto" class="ad-banner ad-banner--cyan" data-retro-render><span class="ad-badge">¡ÚLTIMA OPORTUNIDAD!</span><strong>El club secreto de los millonarios</strong><span class="ad-pitch">Entra ahora, sin preguntas (casi)</span><span class="ad-cta">ENTRAR YA »</span></a>
+			<a href="#" dir="auto" class="ad-banner ad-banner--red" data-retro-render><span class="ad-badge">НЕВЕРОЯТНОЕ ПРЕДЛОЖЕНИЕ</span><strong>Ваше имя выбрано случайно!</strong><span class="ad-pitch">Получите подарок из интернета</span><span class="ad-cta">ЖМИТЕ ЗДЕСЬ »</span></a>
+			<a href="#" dir="auto" class="ad-banner ad-banner--gold" data-retro-render><span class="ad-badge">恭喜您！限量惊喜</span><strong>点击发现您的专属幸运数字</strong><span class="ad-pitch">完全免费，今天就有效</span><span class="ad-cta">马上试试 »</span></a>
+		</aside>
+		<div class="ad-floor" aria-label="More fictional advertisements">
+			<a href="#" dir="auto" class="ad-banner ad-banner--pink" data-retro-render><span class="ad-badge">今すぐ！無料！秘密！</span><strong>クリックするだけで大金持ち？</strong><span class="ad-pitch">夢のような話には理由があるかも</span><span class="ad-cta">詳細はこちら »</span></a>
+			<a href="#" dir="auto" class="ad-banner ad-banner--blue" data-retro-render><span class="ad-badge">¡OFERTA CÓSMICA!</span><strong>Descubre el secreto de Internet</strong><span class="ad-pitch">Los expertos no quieren que lo veas</span><span class="ad-cta">VER EL SECRETO »</span></a>
+		</div>
+	</div>
+	<footer class="retro-footer" data-retro-render><p>Thanks for visiting Coin Flip Defense!</p><small>100% HTML POWERED · NO FRILLS, ALL SCANS</small></footer>
+	</main>
+	
+	<div id="popup" class="popup-overlay">
+		<div class="popup-content" role="dialog" aria-modal="true" aria-labelledby="signup-title">
+			<h2 id="signup-title" class="popup-title window-title">Create Account</h2>
+			<form id="signupForm">
+				<div id="signupstatus"></div>
+				<div class="popup-input">
+					<label for="newUsername">Username:</label>
+					<input type="text" id="newUsername" autocomplete="username" required>
+				</div>
+				<div class="popup-input">
+					<label for="newPassword">Password:</label>
+					<input type="password" id="newPassword" autocomplete="new-password" minlength="8" required>
+				</div>
+				<div class="popup-input">
+					<label for="confirmPassword">Confirm Password:</label>
+					<input type="password" id="confirmPassword" autocomplete="new-password" required>
+				</div>
+				<div class="popup-buttons">
+					<button type="submit" class="btn-submit">Sign Up</button>
+					<button type="button" class="btn-close" onclick="closePopup()">Cancel</button>
+				</div>
+			</form>
 		</div>
 	</div>
 	
+	<script src="api.js"></script>
 	<script>
-	function submitInfo() {
-		const username = document.getElementById("username").value;
+	const DASHBOARD = "dashboard/home.html";
+	const loginStatus = document.getElementById("loginstatus");
+	const signupStatus = document.getElementById("signupstatus");
+	const loginButton = document.querySelector("#localSignIn .submit");
+	document.getElementById("googleSignIn").hidden = !hostedSite;
+	document.getElementById("localSignIn").hidden = hostedSite;
+	api("/auth/config").then(({ ok, data }) => {
+		if (!ok) return;
+		document.getElementById("googleSignIn").hidden = !data.google;
+		document.getElementById("localSignIn").hidden = !data.local_login;
+	});
+
+	document.getElementById("toggleLinks").addEventListener("click", function() {
+		const expanded = this.getAttribute("aria-expanded") === "true";
+		this.setAttribute("aria-expanded", String(!expanded));
+		this.textContent = expanded ? "Show ads" : "Hide ads";
+		document.querySelectorAll("#loginAds .ad-banner").forEach(ad => { ad.hidden = expanded; });
+	});
+
+	document.getElementById("loginAds").addEventListener("click", (e) => {
+		if (e.target.closest(".ad-banner")) e.preventDefault();
+	});
+
+	// Already signed in? Skip straight to the dashboard.
+	auth.currentUser().then((user) => {
+		if (user) window.location.href = DASHBOARD;
+	});
+
+	async function submitInfo() {
+		const username = document.getElementById("username").value.trim();
 		const password = document.getElementById("password").value;
+		if (username === "" || password === "") {
+			loginStatus.textContent = "Username and password must be filled out.";
+			return;
+		}
+		loginButton.disabled = true;
+		loginStatus.textContent = "";
+		const res = await auth.login(username, password);
+		loginButton.disabled = false;
 		document.getElementById("password").value = "";
-		if(username === "" || password ==="") {
-			const status = document.getElementById("loginstatus");
-			status.textContent = "Username and password must be filled out.";
-		} else window.location.href="dashboard/home.html?login=1"
+		if (res.ok) {
+			window.location.href = DASHBOARD;
+		} else {
+			loginStatus.textContent = errorMessage(res, "Login failed.");
+		}
 	}
+
+	// Enter in either field logs in.
+	for (const id of ["username", "password"]) {
+		document.getElementById(id).addEventListener("keydown", (e) => {
+			if (e.key === "Enter") submitInfo();
+		});
+	}
+
+	document.getElementById("accountCreator").addEventListener("click", function(e) {
+		e.preventDefault();
+		signupStatus.textContent = "";
+		document.getElementById("popup").style.display = "grid";
+		window.RetroLoading?.revealInChunks("signup", [document.querySelector(".popup-content")]);
+		document.getElementById("newUsername").focus({ preventScroll: true });
+	});
+
+	function closePopup() {
+		window.RetroLoading?.finishReveal("signup");
+		document.getElementById("popup").style.display = "none";
+		document.getElementById("accountCreator").focus({ preventScroll: true });
+	}
+
+	// Create account: registering also signs the new user in.
+	document.getElementById("signupForm").addEventListener("submit", async (e) => {
+		e.preventDefault();
+		const username = document.getElementById("newUsername").value.trim();
+		const password = document.getElementById("newPassword").value;
+		const confirm = document.getElementById("confirmPassword").value;
+		if (password !== confirm) {
+			signupStatus.textContent = "Passwords do not match.";
+			return;
+		}
+		const button = e.target.querySelector(".btn-submit");
+		button.disabled = true;
+		signupStatus.textContent = "";
+		const res = await auth.register(username, password);
+		button.disabled = false;
+		if (res.ok) {
+			window.location.href = DASHBOARD;
+		} else {
+			signupStatus.textContent = errorMessage(res, "Could not create the account.");
+		}
+	});
 	</script>
 </body>
 </html>

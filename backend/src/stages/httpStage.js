@@ -14,6 +14,7 @@
  */
 
 const http = require("node:http");
+const https = require("node:https");
 const { URL } = require("node:url");
 
 class StageHttpError extends Error {
@@ -40,7 +41,8 @@ function callStage(url, payload, options = {}) {
     const target = new URL(url);
     const body = Buffer.from(JSON.stringify(payload), "utf8");
 
-    const req = http.request(
+    if (!["http:", "https:"].includes(target.protocol)) return reject(new StageHttpError("Unsupported stage protocol", "BAD_URL"));
+    const req = (target.protocol === "https:" ? https : http).request(
       {
         protocol: target.protocol,
         hostname: target.hostname,
@@ -55,10 +57,15 @@ function callStage(url, payload, options = {}) {
       },
       (res) => {
         let data = "";
+        let bytes = 0;
         res.on("data", (chunk) => {
+          bytes += chunk.length;
+          if (bytes > 16 * 1024 * 1024) { req.destroy(new StageHttpError("Stage output exceeded its size limit", "RESPONSE_TOO_LARGE")); return; }
           data += chunk.toString("utf8");
         });
+        res.on("error", reject);
         res.on("end", () => {
+          clearTimeout(deadline);
           if (res.statusCode < 200 || res.statusCode >= 300) {
             reject(
               new StageHttpError("Stage returned a non-2xx status", "BAD_STATUS", {
@@ -81,6 +88,8 @@ function callStage(url, payload, options = {}) {
         });
       }
     );
+    const deadline = setTimeout(() => req.destroy(new StageHttpError("Stage request deadline exceeded", "TIMEOUT", { timeoutMs })), timeoutMs);
+    req.on("close", () => clearTimeout(deadline));
 
     req.on("timeout", () => {
       req.destroy();
@@ -88,7 +97,8 @@ function callStage(url, payload, options = {}) {
     });
 
     req.on("error", (err) => {
-      reject(new StageHttpError("Failed to reach stage service", "CONNECTION_FAILED", { cause: err.message, url }));
+      clearTimeout(deadline);
+      reject(err instanceof StageHttpError ? err : new StageHttpError("Failed to reach stage service", "CONNECTION_FAILED", { cause: err.message, url }));
     });
 
     req.write(body);

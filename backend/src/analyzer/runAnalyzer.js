@@ -1,9 +1,9 @@
 "use strict";
 
 /**
- * Wraps the static analyzer (malware_detection/analyze.py) as documented in
- * that component's DEMO_AND_HANDOFF.md ("Future Node.js integration (design
- * only)" section). This file is the implementation of that design:
+ * Wraps the static analyzer (malware_detection/analyze.py), following the
+ * Node.js integration design that component originally documented and the
+ * I/O contract in malware_detection/REPORT_CONTRACT.md:
  *
  *   1. Resolve absolute paths for the Python interpreter, the analyzer
  *      script, and the input file. Launch with spawn(), args passed
@@ -24,6 +24,8 @@
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const config = require("../config");
+const http = require("node:http");
+const crypto = require("node:crypto");
 
 const MAX_CAPTURED_BYTES = 10 * 1024 * 1024; // bound stdout/stderr capture
 
@@ -44,6 +46,8 @@ class AnalyzerError extends Error {
  * @returns {Promise<object>} the parsed analyzer report
  */
 function runAnalyzer(inputFilePath) {
+  if (config.staticAnalyzerSocket) return runIsolatedAnalyzer(inputFilePath);
+  if (process.env.NODE_ENV === "production") return Promise.reject(new AnalyzerError("Production static parsing requires the isolated parser socket", "ISOLATION_REQUIRED"));
   return new Promise((resolve, reject) => {
     if (!fs.existsSync(inputFilePath)) {
       reject(new AnalyzerError("Input file does not exist", "INPUT_NOT_FOUND", { inputFilePath }));
@@ -106,12 +110,31 @@ function runAnalyzer(inputFilePath) {
         return;
       }
       if (exitCode !== 0) {
+        // The contract's failure shape is {"error", "message"} as JSON on
+        // stderr (e.g. PEFormatError for a file that is not a PE). Surface
+        // it when present so the dashboard can show the analyzer's reason.
+        let analyzerError = null;
+        try {
+          const parsed = JSON.parse(stderr);
+          if (parsed && typeof parsed.error === "string") {
+            analyzerError = { error: parsed.error, message: String(parsed.message ?? "") };
+          }
+        } catch (_) {
+          /* stderr was not the contract's JSON error; keep the raw text below */
+        }
         finish(
-          new AnalyzerError("Analyzer exited with a nonzero status", "NONZERO_EXIT", {
-            exitCode,
-            signal,
-            stderr: stderr.slice(0, 4000),
-          })
+          new AnalyzerError(
+            analyzerError
+              ? `Analyzer rejected the file: ${analyzerError.error}: ${analyzerError.message}`
+              : "Analyzer exited with a nonzero status",
+            "NONZERO_EXIT",
+            {
+              exitCode,
+              signal,
+              analyzer_error: analyzerError,
+              stderr: stderr.slice(0, 4000),
+            }
+          )
         );
         return;
       }
@@ -145,4 +168,41 @@ function runAnalyzer(inputFilePath) {
   });
 }
 
-module.exports = { runAnalyzer, AnalyzerError };
+function runIsolatedAnalyzer(inputFilePath, endpoint = "/analyze", filename = "") {
+  return new Promise((resolve, reject) => {
+    let size;
+    try { size = fs.statSync(inputFilePath).size; } catch (_) { reject(new AnalyzerError("Input file does not exist", "INPUT_NOT_FOUND")); return; }
+    if (size < 1 || size > Math.min(config.maxUploadBytes, 25 * 1024 * 1024)) { reject(new AnalyzerError("Input exceeds the isolated parser size limit", "INPUT_SIZE")); return; }
+    const digest = crypto.createHash("sha256");
+    const req = http.request({ socketPath: config.staticAnalyzerSocket, path: endpoint, method: "POST",
+      headers: { "Content-Type": "application/octet-stream", "Content-Length": size, "X-Sample-Name": Buffer.from(filename).toString("base64url") } }, res => {
+      const chunks = []; let count = 0;
+      res.on("data", chunk => {
+        count += chunk.length;
+        if (count > 16 * 1024 * 1024) req.destroy(new AnalyzerError("Static findings exceed capture limit; no partial success stored", "OUTPUT_TOO_LARGE"));
+        else chunks.push(chunk);
+      });
+      res.on("error", reject);
+      res.on("end", () => {
+        clearTimeout(timer);
+        try {
+          const data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          if (res.statusCode !== 200) throw new AnalyzerError(data.message || "Isolated analyzer failed", data.error || "STATIC_FAILED");
+          const expectedHash = digest.digest("hex");
+          if (data.sha256 !== expectedHash || (endpoint === "/analyze" && data.report?.sha256 !== expectedHash)) throw new AnalyzerError("Analyzer input/report hash did not match", "HASH_MISMATCH");
+          if (endpoint === "/analyze" && !config.supportedSchemaVersions.includes(data.report?.schema_version)) throw new AnalyzerError("Unsupported analyzer report schema", "UNSUPPORTED_SCHEMA");
+          resolve(data.report);
+        } catch (err) { reject(err); }
+      });
+    });
+    const timer = setTimeout(() => req.destroy(new AnalyzerError("Isolated analyzer timed out", "TIMEOUT")), config.analyzerTimeoutMs + 5000);
+    req.on("error", err => { clearTimeout(timer); reject(err); });
+    const input = fs.createReadStream(inputFilePath);
+    input.on("data", chunk => digest.update(chunk));
+    input.on("error", err => req.destroy(err));
+    req.on("close", () => input.destroy());
+    input.pipe(req);
+  });
+}
+
+module.exports = { runAnalyzer, runIsolatedAnalyzer, AnalyzerError };

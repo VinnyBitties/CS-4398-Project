@@ -1,0 +1,20 @@
+/* Necessary scan-state additions; the original gold/charcoal theme stays in retro.css. */
+.dependency-status { overflow-wrap:anywhere; }
+.dependency-status strong,.dependency-status span { display:block; }
+.scan-metadata { display:grid; grid-template-columns:78px minmax(0,1fr); gap:4px 10px; margin:14px 0; font:12px/1.5 "Courier New",monospace; }
+.scan-metadata dt { font-weight:bold; }
+.scan-metadata dd { margin:0; overflow-wrap:anywhere; }
+.scan-tracker { list-style:none; margin:12px 0; padding:0; }
+.home-page .progress-container:not([hidden]) { display:block; }
+.home-page .progress-step .coin { width:38px; height:38px; }
+.home-page .stage-name { font-weight:bold; }
+.home-page .progress-state { justify-self:start; margin-top:4px; }
+.stage-detail,.stage-error { margin:6px 0 0; overflow-wrap:anywhere; font-size:12px; }
+.stage-error { color:#a00000; }
+.badge[data-state="unavailable"],.badge[data-state="waiting_for_inputs"],.badge[data-state="partial"] { color:#604000; background:#fff0c5; border-color:#956516; }
+.scan-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; }
+.home-page #scan-again { display:inline-block; }
+.home-page #retry-progress { padding:6px 12px; }
+#legacy-model-output pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; }
+@media(min-width:1450px) { .stage-list { grid-template-columns:repeat(5,minmax(0,1fr)); } }
+@media(max-width:760px) { .account-name { max-width:180px; } }
