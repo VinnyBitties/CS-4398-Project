@@ -12,6 +12,7 @@ from config import (
     STATIC_PE_FEATURE_COLUMNS, STATIC_PE_FEATURE_SCHEMA_VERSION,
 )
 from static_features import extract_pe_features, extract_static_features
+from authenticode import verify_authenticode
 
 
 def predict(payload: dict[str, Any], pe_model_path: str | None = None,
@@ -22,7 +23,10 @@ def predict(payload: dict[str, Any], pe_model_path: str | None = None,
     is_pe = isinstance(static_report, dict) and isinstance(static_report.get("pe"), dict)
     if is_pe:
         modality, schema_version = "pe", STATIC_PE_FEATURE_SCHEMA_VERSION
-        columns, features = STATIC_PE_FEATURE_COLUMNS, extract_pe_features(static_report)
+        static_report = dict(static_report)
+        authenticode = verify_authenticode(payload.get("sample_path"))
+        static_report["authenticode"] = authenticode
+        columns = STATIC_PE_FEATURE_COLUMNS
         model_path = pe_model_path or os.environ.get("STATIC_PE_MODEL")
         source_report = static_report
     elif isinstance(content_report, dict) and isinstance(file_type, dict):
@@ -41,6 +45,12 @@ def predict(payload: dict[str, Any], pe_model_path: str | None = None,
     import joblib
     import numpy as np
     model = joblib.load(model_path)
+    if is_pe:
+        features = extract_pe_features(
+            static_report, set(getattr(model, "sentinel_known_benign_publishers_", []))
+        )
+    else:
+        features = extract_static_features(file_type, content_report)
     schema = getattr(model, "sentinel_static_feature_schema_", None)
     expected = {"version": schema_version, "columns": list(columns), "modality": modality}
     if schema != expected or getattr(model, "n_features_in_", None) != len(columns):
@@ -58,6 +68,7 @@ def predict(payload: dict[str, Any], pe_model_path: str | None = None,
         "feature_schema_version": schema_version, "model": Path(model_path).name,
         "evidence_source": "content_analysis" if modality == "content" else "static_analysis",
         "findings_used": len(source_report.get("findings", [])) if modality == "content" else None,
+        "authenticode": authenticode if modality == "pe" else None,
     }
 
 

@@ -32,10 +32,19 @@ def train(records: list[dict[str, Any]], output_dir: Path, threshold: float = 0.
         if len(set(labels.tolist())) != 2:
             raise ValueError(f"{modality}: training requires both benign (0) and malicious (1) labels")
         columns = STATIC_PE_FEATURE_COLUMNS if modality == "pe" else STATIC_FEATURE_COLUMNS
+        known_publishers = set()
+        if modality == "pe":
+            for row in rows:
+                report = row.get("report")
+                signature = report.get("authenticode") if isinstance(report, dict) else None
+                if row["label"] == 0 and isinstance(signature, dict) and signature.get("status") == "verified":
+                    key = signature.get("publisher_key")
+                    if isinstance(key, str) and key:
+                        known_publishers.add(key)
         vectors = []
         for index, row in enumerate(rows):
             try:
-                features = (extract_pe_features(row.get("report")) if modality == "pe" else
+                features = (extract_pe_features(row.get("report"), known_publishers) if modality == "pe" else
                             extract_static_features(row.get("file_type"), row.get("content_analysis")))
             except (TypeError, ValueError) as exc:
                 raise ValueError(f"{modality} record {index}: {exc}") from exc
@@ -51,6 +60,8 @@ def train(records: list[dict[str, Any]], output_dir: Path, threshold: float = 0.
             "columns": list(columns),
         }
         model.sentinel_threshold_ = threshold
+        if modality == "pe":
+            model.sentinel_known_benign_publishers_ = sorted(known_publishers)
         path = output_dir / f"static_{modality}.joblib"
         joblib.dump(model, path)
         counts[modality] = len(rows)

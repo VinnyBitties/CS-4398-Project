@@ -110,6 +110,7 @@ function createStaticMlStage({ pythonPath, scriptPath, timeoutMs, peModelPath, c
           file_type: ctx.reports.file_type || null,
           static_analysis: ctx.reports.static_analysis || null,
           content_analysis: ctx.reports.content_analysis || null,
+          sample_path: sample.stored_path,
           pe_model_path: peModelPath || null,
           content_model_path: contentModelPath || null,
         },
