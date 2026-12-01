@@ -2,7 +2,9 @@
 sandbox_uploads/
 *.evtx
 *.pem
-ML/models/
+ML/models/*
+!ML/models/static_pe.joblib
+!ML/models/static_content.joblib
 ML/.venv-runtime/
 ML training data/content-static/
 ML training data/pe-holdout/
