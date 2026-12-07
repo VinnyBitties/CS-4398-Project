@@ -179,7 +179,7 @@ test("Home upload uses the backend serving the page on a nondefault port", async
   // Load backend modules only after isolating their database, uploads and services.
   Object.assign(process.env, {
     DATABASE_URL: "", DATABASE_PATH: path.join(temporary, "scans.db"),
-    UPLOAD_DIR: path.join(temporary, "uploads"), SANDBOX_URL: "", LLM_DIR: "",
+    UPLOAD_DIR: path.join(temporary, "uploads"), SANDBOX_URL: "off", LLM_DIR: "",
     SIGNATURE_HASHLIST_PATH: "", WEBSITE_DIR: path.join(root, "website"),
     ANALYZER_SCRIPT_PATH: path.join(root, "backend/scripts/mock_analyze.py"),
     PYTHON_PATH: process.env.DASHBOARD_PYTHON_PATH || (process.platform === "win32" ? path.join(root, ".venv/Scripts/python.exe") : "python3"),

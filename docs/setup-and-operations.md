@@ -137,7 +137,7 @@ BEHAVIORAL_ML_URL=http://127.0.0.1:8000/analyze
 BEHAVIORAL_ML_TIMEOUT_MS=15000
 ```
 
-The backend only adds `behavioral_ml` when `SANDBOX_URL` is also set. Synthetic labels, thresholds, and metrics are development evidence, not real-world detection accuracy. Load only trusted joblib files.
+The backend adds `behavioral_ml` together with `sandbox`, which is on by default and skipped with `SANDBOX_URL=off`. Synthetic labels, thresholds, and metrics are development evidence, not real-world detection accuracy. Load only trusted joblib files.
 
 ## Optional LLM and demo threat intelligence
 
@@ -161,7 +161,7 @@ Never commit the key. Before sending non-synthetic data externally, approve prov
 
 `dynamic_telemetry/api.py` defines `/health` and `/detonate` using FastAPI, KVM/QEMU/libvirt commands, QEMU Guest Agent calls, and Sysmon EVTX parsing. Its constants, service account, VM name, snapshot name, paths, and example network address are deployment-specific examples.
 
-Do not copy the committed address as a default. A development operator would need to supply and review all of the following outside source:
+The backend uses the team VM address (`http://9.160.32.135:8000`) as its default `SANDBOX_URL` so every clone reaches the shared sandbox; set `SANDBOX_URL=off` to skip it. A configured address is not evidence of containment. A development operator would still need to supply and review all of the following outside source:
 
 1. Dedicated Linux virtualization host and hardened Windows guest.
 2. Exact VM/snapshot identity and a proven revert procedure.

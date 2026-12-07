@@ -17,7 +17,7 @@ const { spawnSync } = require("node:child_process");
 process.env.ANALYZER_SCRIPT_PATH = path.join(__dirname, "..", "scripts", "mock_analyze.py");
 process.env.UPLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "sentinel-content-"));
 process.env.CONTENT_ANALYZER_PATH = path.join(__dirname, "..", "scripts", "content_analyze.py");
-process.env.SANDBOX_URL = "";
+process.env.SANDBOX_URL = "off";
 process.env.LLM_DIR = "";
 
 const test = require("node:test");

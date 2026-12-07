@@ -223,8 +223,9 @@ stages.push(createStaticMlStage({
   contentModelPath: config.staticContentModelPath,
 }));
 
-// The sandbox and behavioral ML stages are off unless SANDBOX_URL is set, so
-// the backend still runs (and its tests still pass) without the sandbox VM.
+// The sandbox and behavioral ML stages use the team's sandbox VM by default
+// (see config.js); SANDBOX_URL=off skips them, so the backend still runs (and
+// its tests, which set it to off, still pass) without the sandbox VM.
 if (config.sandboxUrl) {
   stages.push(
     createSandboxStage({

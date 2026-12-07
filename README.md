@@ -27,7 +27,7 @@ For a file submission, the default pipeline is:
 2. `file_type` identifies content from bytes rather than trusting the extension.
 3. PE/DOS files use `static_analysis`; recognized non-PE files use `content_analysis`. Unknown classifications run both `static_analysis` and `content_analysis`.
 4. `static_ml` scores the applicable PE or content report when its matching local model artifact is available.
-5. When `SANDBOX_URL` is configured, `sandbox` runs and its usable telemetry is sent to `behavioral_ml`.
+5. `sandbox` runs against the team sandbox VM by default (`SANDBOX_URL=off` skips it) and its usable telemetry is sent to `behavioral_ml`.
 6. When `LLM_DIR` is configured, `llm` runs last over bounded earlier-stage evidence and indicators.
 
 URL submissions currently use `signature` and, when configured, `llm`; the backend does not fetch submitted URLs. The static ML artifacts and processed Office records are local, ignored files, so a fresh checkout must recreate or receive them.

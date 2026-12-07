@@ -36,7 +36,7 @@ The service assumes the VM is in a known state before the request. The host reta
 
 ## Backend contract
 
-When `SANDBOX_URL` is nonempty, the backend appends `/detonate` and sends:
+Unless `SANDBOX_URL=off` (blank or unset means the team VM at `http://9.160.32.135:8000`), the backend appends `/detonate` and sends:
 
 - Multipart field `file` containing the stored upload.
 - Form field `timeout` from `SANDBOX_DETONATION_SECONDS`.

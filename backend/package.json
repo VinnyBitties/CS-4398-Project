@@ -7,9 +7,9 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test test/*.test.js",
-    "test:dashboard": "node --test test/dashboard/*.test.js",
-    "test:pg": "node --test --test-concurrency=1 test/*.test.js"
+    "test": "node --import ./test/setup-env.js --test test/*.test.js",
+    "test:dashboard": "node --import ./test/setup-env.js --test test/dashboard/*.test.js",
+    "test:pg": "node --import ./test/setup-env.js --test --test-concurrency=1 test/*.test.js"
   },
   "dependencies": {
     "better-sqlite3": "^11.3.0",

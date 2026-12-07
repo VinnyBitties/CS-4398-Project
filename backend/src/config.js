@@ -14,6 +14,37 @@ function resolveFromRoot(p) {
   return path.isAbsolute(p) ? p : path.join(__dirname, "..", p);
 }
 
+// The team's sandbox VM (dynamic_telemetry/sandbox-api.service listens on
+// port 8000). Used when SANDBOX_URL is unset or blank, so a fresh clone
+// talks to the shared sandbox without any .env changes.
+const DEFAULT_SANDBOX_URL = "http://9.160.32.135:8000";
+const SANDBOX_OFF_VALUES = ["off", "none", "false", "0", "disabled"];
+
+/**
+ * SANDBOX_URL -> base URL, or "" when the sandbox is turned off.
+ * Accepts a bare host:port by assuming http://, and fails at startup with a
+ * readable message instead of an "Invalid URL" stack trace.
+ */
+function resolveSandboxUrl(raw) {
+  const value = (raw || "").trim();
+  if (!value) return DEFAULT_SANDBOX_URL;
+  if (SANDBOX_OFF_VALUES.includes(value.toLowerCase())) return "";
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `http://${value}`;
+  let parsed;
+  try {
+    parsed = new URL(withScheme);
+  } catch (_) {
+    parsed = null;
+  }
+  if (!parsed || !["http:", "https:"].includes(parsed.protocol)) {
+    throw new Error(
+      `SANDBOX_URL is not a valid http(s) address: "${raw}". ` +
+        `Use e.g. SANDBOX_URL=${DEFAULT_SANDBOX_URL}, or SANDBOX_URL=off to skip the sandbox.`
+    );
+  }
+  return parsed.origin;
+}
+
 const config = {
   port: parseInt(process.env.PORT || "3000", 10),
   pythonPath: process.env.PYTHON_PATH || "python3",
@@ -80,9 +111,10 @@ const config = {
 
   maxUrlLength: parseInt(process.env.MAX_URL_LENGTH || "2048", 10),
 
-  // Sandbox stage (dynamic_telemetry/api.py). Empty = the sandbox and
-  // behavioral ML stages are skipped. Base URL only; /detonate is appended.
-  sandboxUrl: process.env.SANDBOX_URL || "",
+  // Sandbox stage (dynamic_telemetry/api.py). Unset or blank = the team's
+  // sandbox VM (DEFAULT_SANDBOX_URL); "off" = the sandbox and behavioral ML
+  // stages are skipped. Base URL only; /detonate is appended.
+  sandboxUrl: resolveSandboxUrl(process.env.SANDBOX_URL),
   // How long the sample runs inside the VM (the sandbox's own `timeout`).
   sandboxDetonationSeconds: parseInt(process.env.SANDBOX_DETONATION_SECONDS || "15", 10),
   // Whole HTTP request: revert + detonation + log export and parsing.

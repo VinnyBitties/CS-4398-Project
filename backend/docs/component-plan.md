@@ -29,7 +29,7 @@ queue, pipeline orchestration, and historical scan records (FR01, FR02, FR08).
       `behavioral_ml` converts that report with `src/adapters/sandboxToMl.js`
       and calls `predict.py --serve`. Verified against the real `predict.py`
       from `ML-Axel` and a mock sandbox; not yet against the real sandbox VM.
-      Off unless `SANDBOX_URL` is set.
+      On by default (team VM); `SANDBOX_URL=off` skips it.
 - [x] [backend-06] Wire the LLM threat-analysis stage (FR06) into the pipeline.
       `llm` runs last and hands every earlier report to
       `llm-threat-intelligence/` (branch `llm-threat-intelligence`) through
