@@ -43,7 +43,7 @@ signature → file_type → static_analysis (PE/DOS/unknown)
 After static evidence: static_ml
 ```
 
-`backend/.env.example` selects the real PE analyzer and the bundled PE/content static ML models. With no analyzer setting, the backend falls back to `backend/scripts/mock_analyze.py`. `file_type` and `content_analysis` use `backend/scripts/content_analyze.py` and Python's standard library by default.
+With no `.env`, the backend uses the real PE analyzer, the bundled PE/content/PDF static ML models, and `ML/.venv-runtime`'s Python when it exists (else `python3`). The mock analyzer (`backend/scripts/mock_analyze.py`) is used only when `ANALYZER_SCRIPT_PATH` names it. `file_type` and `content_analysis` use `backend/scripts/content_analyze.py` and Python's standard library by default.
 
 Unknown classifications run both `static_analysis` and `content_analysis`; this is the current predicate behavior, not an exclusive branch.
 
@@ -89,21 +89,14 @@ CONTENT_ANALYZER_PATH=
 
 ## Real PE analyzer
 
-From the repository root:
+The real analyzer is the default and needs no `.env` setting. `python3 start_project.py` installs its dependencies (`pefile`, `yara-python`) into `ML/.venv-runtime`, which the backend uses automatically. To install them by hand from the repository root:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r malware_detection/requirements.txt
+python3 -m venv ML/.venv-runtime
+ML/.venv-runtime/bin/python -m pip install -r malware_detection/requirements.txt
 ```
 
-Configure `backend/.env`:
-
-```dotenv
-PYTHON_PATH=../.venv/bin/python
-ANALYZER_SCRIPT_PATH=../malware_detection/analyze.py
-ANALYZER_TIMEOUT_MS=15000
-```
+`PYTHON_PATH`, `ANALYZER_SCRIPT_PATH` and `ANALYZER_TIMEOUT_MS` in `backend/.env` override the defaults.
 
 On Windows, use the virtual environment's `python.exe`. `file_type` routes recognized non-PE uploads away from the PE analyzer. Unknown content still uses the PE fallback and can produce a controlled PE-format stage failure.
 

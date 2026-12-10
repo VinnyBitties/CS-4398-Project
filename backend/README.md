@@ -57,18 +57,18 @@ Set `CONTENT_ANALYZER_PATH=` only to disable both `file_type` and `content_analy
 
 ### PE analyzer
 
-The default `scripts/mock_analyze.py` emits inert PE-shaped data. To use the real analyzer:
+The backend uses the real analyzer (`../malware_detection/analyze.py`) by default,
+run with `ML/.venv-runtime`'s Python when that exists (else `python3`).
+`python3 start_project.py` from the repository root creates that runtime and
+installs `pefile` and `yara-python` into it. To set it up by hand:
 
 ```bash
-python3 -m venv ../.venv
-source ../.venv/bin/activate
-python -m pip install -r ../malware_detection/requirements.txt
+python3 -m venv ../ML/.venv-runtime
+../ML/.venv-runtime/bin/python -m pip install -r ../requirements.txt -r ../malware_detection/requirements.txt -r scripts/requirements-content.txt
 ```
 
-```dotenv
-PYTHON_PATH=../.venv/bin/python
-ANALYZER_SCRIPT_PATH=../malware_detection/analyze.py
-```
+`scripts/mock_analyze.py` emits inert PE-shaped data; set
+`ANALYZER_SCRIPT_PATH=./scripts/mock_analyze.py` only for offline testing.
 
 The backend accepts PE report schema 1.0.0 through 1.2.0. Recognized non-PE content other than the `unknown` category is routed away from this stage. Unknown fallback input also reaches content analysis and may fail static analysis with a controlled PE-format error.
 

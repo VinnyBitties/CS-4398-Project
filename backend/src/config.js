@@ -7,11 +7,30 @@ try {
 } catch (_) {
   /* dotenv not installed yet -- ignore, real env vars still work */
 }
+const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
 function resolveFromRoot(p) {
   return path.isAbsolute(p) ? p : path.join(__dirname, "..", p);
+}
+
+// The Python environment start_project.py creates (ML/.venv-runtime), with
+// the ML, analyzer and content-analysis packages. Used when PYTHON_PATH is
+// unset, so a fresh clone works without a .env. Falls back to python3.
+const RUNTIME_PYTHON = resolveFromRoot(
+  process.platform === "win32" ? "../ML/.venv-runtime/Scripts/python.exe" : "../ML/.venv-runtime/bin/python"
+);
+
+function defaultPython() {
+  return fs.existsSync(RUNTIME_PYTHON) ? RUNTIME_PYTHON : "python3";
+}
+
+// "true" unless explicitly turned off with 0/false/no/off.
+function envFlag(value, fallback) {
+  const v = (value || "").trim().toLowerCase();
+  if (!v) return fallback;
+  return !["0", "false", "no", "off"].includes(v);
 }
 
 // The team's sandbox VM (dynamic_telemetry/sandbox-api.service listens on
@@ -47,9 +66,11 @@ function resolveSandboxUrl(raw) {
 
 const config = {
   port: parseInt(process.env.PORT || "3000", 10),
-  pythonPath: process.env.PYTHON_PATH || "python3",
+  pythonPath: process.env.PYTHON_PATH || defaultPython(),
+  // The team's real static analyzer. Set ANALYZER_SCRIPT_PATH to
+  // ./scripts/mock_analyze.py only for offline testing.
   analyzerScriptPath: resolveFromRoot(
-    process.env.ANALYZER_SCRIPT_PATH || "./scripts/mock_analyze.py"
+    process.env.ANALYZER_SCRIPT_PATH || "../malware_detection/analyze.py"
   ),
   uploadDir: resolveFromRoot(process.env.UPLOAD_DIR || "./uploads"),
   // Where scans, reports and accounts are stored (src/db.js).
@@ -130,7 +151,9 @@ const config = {
   // the shape the ML service expects.
   behavioralMlUrl: process.env.BEHAVIORAL_ML_URL || "http://127.0.0.1:8000/",
   behavioralMlTimeoutMs: parseInt(process.env.BEHAVIORAL_ML_TIMEOUT_MS || "15000", 10),
-  behavioralMlAdvisory: ["1", "true", "yes"].includes((process.env.BEHAVIORAL_ML_ADVISORY || "").trim().toLowerCase()),
+  // On by default: behavioral scores are shown but don't set verdicts or
+  // teach signatures. BEHAVIORAL_ML_ADVISORY=false makes them count.
+  behavioralMlAdvisory: envFlag(process.env.BEHAVIORAL_ML_ADVISORY, true),
 
   // LLM / Threat Intelligence stage (llm-threat-intelligence/). Empty = the
   // stage is skipped. Run through scripts/llm_bridge.py with PYTHON_PATH.

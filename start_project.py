@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent
 BACKEND = ROOT / "backend"
 ML_SERVER = ROOT / "ML" / "predict.py"
 ML_REQUIREMENTS = ROOT / "requirements.txt"
+ANALYZER_REQUIREMENTS = ROOT / "malware_detection" / "requirements.txt"
 ML_VENV = ROOT / "ML" / ".venv-runtime"
 
 
@@ -40,7 +41,7 @@ def ml_python_path() -> Path:
 
 
 def prepare_ml_python() -> Path:
-    """Create the isolated runtime used by the behavioral ML service."""
+    """Create the isolated runtime used by the backend's Python stages and the behavioral ML service."""
     python = ml_python_path()
     if not python.is_file():
         print("Creating the ML Python environment...", flush=True)
@@ -60,6 +61,25 @@ def prepare_ml_python() -> Path:
         if result.returncode:
             raise RuntimeError("Could not install behavioral ML dependencies.")
     return python
+
+
+def ensure_analyzer_support(python: Path) -> None:
+    """Install pefile and yara-python for malware_detection/analyze.py."""
+    available = subprocess.run(
+        [str(python), "-c", "import pefile, yara"], cwd=ROOT,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    if available.returncode == 0:
+        return
+    print("Installing PE analyzer dependencies...", flush=True)
+    result = subprocess.run(
+        [str(python), "-m", "pip", "install", "-r", str(ANALYZER_REQUIREMENTS)], cwd=ROOT
+    )
+    if result.returncode:
+        # Not fatal: every other stage still runs, and the report says why
+        # static_analysis failed.
+        print("Could not install PE analyzer dependencies; PE static analysis will be unavailable.",
+              file=sys.stderr, flush=True)
 
 
 def healthy(url: str, marker: str) -> bool:
@@ -190,6 +210,11 @@ def main() -> int:
             return result.returncode
 
     try:
+        # The backend's Python stages use this environment unless
+        # backend/.env sets PYTHON_PATH (see backend/src/config.js).
+        runtime_python = prepare_ml_python()
+        ensure_analyzer_support(runtime_python)
+
         # Read the same dotenv and environment settings as the backend.
         settings = subprocess.check_output(node + ["-e", """
             const config = require('./src/config');
@@ -210,7 +235,7 @@ def main() -> int:
             if behavioral_url.scheme == "http" and behavioral_url.hostname in {"localhost", "127.0.0.1", "::1"}:
                 health_url = behavioral_url._replace(path="/health", query="", fragment="").geturl()
                 if not healthy(health_url, "models"):
-                    python = prepare_ml_python()
+                    python = runtime_python
                     print(f"Starting behavioral ML at {health_url}", flush=True)
                     running.append(start_service(services, [
                         str(python), str(ML_SERVER), "--serve", "--host",

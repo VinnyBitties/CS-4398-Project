@@ -44,23 +44,18 @@ The dashboard polls stored scan state, loads paged history through `GET /api/sam
 
 ### Run the default local prototype
 
-Create the local Python runtime and install the analyzer/model dependencies:
-
-```bash
-python3 -m venv ML/.venv-runtime
-ML/.venv-runtime/bin/python -m pip install -r requirements.txt -r malware_detection/requirements.txt -r backend/scripts/requirements-content.txt
-```
+No `backend/.env` is needed. `start_project.py` creates the local Python runtime
+(`ML/.venv-runtime`) on first run and installs the ML, PE analyzer and
+content-analysis dependencies into it; the backend uses that runtime automatically.
 
 The checkout includes `ML/models/static_pe.joblib` and
 `ML/models/static_content.joblib`. See the [machine-learning guide](docs/components/machine-learning.md) for training data, model provenance, and evaluation limits.
 
-Before starting, copy `backend/.env.example` to `backend/.env` if needed and set
-`SANDBOX_URL=off` for a local-only demonstration. On Windows, create the runtime
-with `py -3.12 -m venv ML/.venv-runtime`, run the same pip install using
-`ML/.venv-runtime/Scripts/python.exe`, and set
-`PYTHON_PATH=../ML/.venv-runtime/Scripts/python.exe` in `backend/.env`.
+For a local-only demonstration without the team sandbox VM, copy
+`backend/.env.example` to `backend/.env` and set `SANDBOX_URL=off`. On Windows,
+run the launcher with `py -3.12 start_project.py`.
 
-With the Python runtime, Node.js 22 LTS, and npm installed, start the project from the repository root:
+With Python 3 and Node.js 22 LTS (with npm) installed, start the project from the repository root:
 
 ```bash
 python3 start_project.py
