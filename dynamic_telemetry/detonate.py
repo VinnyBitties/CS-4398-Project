@@ -173,6 +173,8 @@ def parse_telemetry(evtx_path):
                 report["telemetry"]["processes"].append({
                     "time": data.get("UtcTime"),
                     "image": data.get("Image"),
+                    "process_guid": data.get("ProcessGuid"),
+                    "parent_process_guid": data.get("ParentProcessGuid"),
                     "command_line": data.get("CommandLine"),
                     "hashes": data.get("Hashes"),
                     "parent_image": data.get("ParentImage"),
@@ -184,6 +186,7 @@ def parse_telemetry(evtx_path):
                 report["telemetry"]["network"].append({
                     "time": data.get("UtcTime"),
                     "image": data.get("Image"),
+                    "process_guid": data.get("ProcessGuid"),
                     "protocol": data.get("Protocol"),
                     "dest_ip": data.get("DestinationIp"),
                     "dest_port": data.get("DestinationPort"),
@@ -194,8 +197,10 @@ def parse_telemetry(evtx_path):
                 report["telemetry"]["remote_threads"].append({
                     "time": data.get("UtcTime"),
                     "source_image": data.get("SourceImage"),
+                    "source_process_guid": data.get("SourceProcessGuid"),
                     "source_pid": data.get("SourceProcessId"),
                     "target_image": data.get("TargetImage"),
+                    "target_process_guid": data.get("TargetProcessGuid"),
                     "target_pid": data.get("TargetProcessId"),
                     "start_address": data.get("StartAddress")
                 })
@@ -204,6 +209,7 @@ def parse_telemetry(evtx_path):
                 report["telemetry"]["file_drops"].append({
                     "time": data.get("UtcTime"),
                     "image": data.get("Image"),
+                    "process_guid": data.get("ProcessGuid"),
                     "target_filename": data.get("TargetFilename")
                 })
             elif event_id in ("12", "13"):
@@ -212,6 +218,7 @@ def parse_telemetry(evtx_path):
                     "time": data.get("UtcTime"),
                     "event_type": data.get("EventType"),
                     "image": data.get("Image"),
+                    "process_guid": data.get("ProcessGuid"),
                     "target_object": data.get("TargetObject"),
                     "details": data.get("Details")
                 })
@@ -220,6 +227,7 @@ def parse_telemetry(evtx_path):
                 report["telemetry"]["dns"].append({
                     "time": data.get("UtcTime"),
                     "image": data.get("Image"),
+                    "process_guid": data.get("ProcessGuid"),
                     "query_name": data.get("QueryName"),
                     "query_results": data.get("QueryResults")
                 })

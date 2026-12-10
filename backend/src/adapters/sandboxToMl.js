@@ -71,20 +71,21 @@ function checkSandboxResponse(response) {
   if (!isPlainObject(response)) {
     throw new SandboxReportError("Sandbox response is not a JSON object", "BAD_SANDBOX_REPORT");
   }
-  if (isMlShape(response)) return;
-
   const telemetry = response.telemetry;
-  if (!isPlainObject(telemetry)) {
-    throw new SandboxReportError("Sandbox response has no telemetry object", "BAD_SANDBOX_REPORT");
-  }
-  // api.py's parse_sysmon_evtx catches its own errors and returns empty event
-  // lists plus parse_error. Empty lists there mean "we don't know", not
-  // "nothing happened", so they must not be scored.
-  if (telemetry.parse_error) {
+  const parseError = response.parse_error || telemetry?.parse_error;
+  if (parseError) {
     throw new SandboxReportError("Sandbox could not parse the Sysmon log", "TELEMETRY_PARSE_ERROR", {
-      parse_error: String(telemetry.parse_error),
+      parse_error: String(parseError),
       job_id: response.job_id ?? null,
     });
+  }
+  if (response.execution_succeeded === false || response.telemetry_collected === false) {
+    throw new SandboxReportError("Sandbox did not complete execution and telemetry collection", "TELEMETRY_UNAVAILABLE");
+  }
+  if (isMlShape(response)) return;
+
+  if (!isPlainObject(telemetry)) {
+    throw new SandboxReportError("Sandbox response has no telemetry object", "BAD_SANDBOX_REPORT");
   }
   for (const list of EVENT_LISTS) {
     if (!isEventList(telemetry[list])) {
