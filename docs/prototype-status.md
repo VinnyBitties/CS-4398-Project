@@ -20,7 +20,7 @@ This record describes the project state at source revision `388fa2e`. The verifi
 | Frontend dashboard | Partial | Multi-format submission, auth/guest flow, polling, paged history, static ML scores, behavioral summaries, detailed PE evidence | LLM detail view and accessibility/user evaluation remain |
 | Backend API and orchestration | Partial | Express API, sessions, SQLite/PostgreSQL, jobs, signature, file routing, PE/content analysis, static ML, optional service gates | Bundled static models. External services require separate verification. |
 | Static malware detection and PE evidence | Implemented | Analyzer, schema 1.2.0, bounded PE evidence, optional reputation/YARA | Code fallback is a mock; project environment uses real analyzer and requires the local Python runtime |
-| Static machine learning | Partial | Separate PE/content schemas, trainers, joblib predictors, backend stage, dashboard score view | Bundled PE/content artifacts. Weak `.xls` recall and limited independent evaluation. |
+| Static machine learning | Partial | Separate PE/content schemas, trainers, joblib predictors, backend stage, dashboard score view | Bundled PE/content artifacts. `.xls` recall improved on the available split; independent validation remains limited. |
 | Behavioral feature extraction and machine learning | Partial | Parser, heuristic, synthetic generation/export/split/training/threshold/evaluation, CLI/HTTP, artifact metadata, tests | The runtime scorer has synthetic evaluation. Native replay is offline and prospective validation is pending. |
 | Dynamic sandbox integration | Partial | Backend client/adapter plus FastAPI/KVM/QEMU/Sysmon service source | Sample transfer, EVTX export, containment, cleanup, and live detonation not verified |
 | LLM and threat-intelligence integration | Partial | Bounded evidence, demo indicator analysis, optional Groq `openai/gpt-oss-20b` explanation, bridge tests | No ATT&CK mapping, citations, production feed, or provider evaluation |
@@ -31,7 +31,7 @@ This record describes the project state at source revision `388fa2e`. The verifi
 | --- | --- | --- | --- | --- |
 | FR01 | Accept files through web upload or API. | Implemented | `website/dashboard/home.html`, `website/api.js`, `backend/src/routes/samples.js` | Browser list is a convenience; `file_type` byte detection is authoritative. |
 | FR02 | Query file hashes against a known signature database. | Partial | Backend catalog/bulk list; analyzer cache/YARA modules | Default catalog is safe demonstration data; no production feed selected. |
-| FR03 | Compute a static ML malicious-probability score. | Partial | PE and content models, backend stage, dashboard score display | Default artifacts are tracked. Office labels are folder-derived, `.xls` recall is weak, and PE needs broader held-out evaluation. |
+| FR03 | Compute a static ML malicious-probability score. | Partial | PE and content models, backend stage, dashboard score display | Default artifacts are tracked. Office labels are folder-derived; family-independent validation and broader PE evaluation remain needed. |
 | FR04 | Detonate unknown binaries in an isolated sandbox. | Partial | Client, pipeline stage, `dynamic_telemetry/api.py`, mock tests | Transfer, EVTX export, live execution, reset, network isolation, and containment unverified. |
 | FR05 | Compute a behavioral ML risk score from runtime activity. | Partial | Parser, heuristic/models, synthetic end-to-end test, sandbox adapter | Runtime scoring depends on usable telemetry from the unverified sandbox. Native replay has separate validation evidence. |
 | FR06 | Generate an LLM report mapped to MITRE ATT&CK tactics. | Partial | Evidence adapter, demo intelligence, bridge, optional Groq explanation | No ATT&CK mapping, cited claims, production feed, or provider evaluation. |
@@ -93,6 +93,7 @@ The normalized [evidence record](documentation-evidence.json) contains the exact
 | STATIC-VER-001 | Train PE model from `ML training data/development` and content model from the Office `train.json` partition | Trained PE from 287 labeled development reports and content from 12,964 records; both joblib artifacts loaded locally. | Artifact generation succeeded; efficacy requires the separate held-out evaluation below. |
 | STATIC-VER-002 | `ML/evaluate_static.py` on Office validation/test partitions | Validation selected 0.427; test accuracy 92.6%, ROC-AUC 0.978, malicious recall 91.6%; SHA-256 overlap between partitions was zero. `.xls` test accuracy was 68.0% and malicious recall 40.0%. | Labels are folder-derived and not independently adjudicated; no family grouping; metrics are not external validation. |
 | STATIC-VER-003 | Isolated backend upload of an inert PE fixture and benign-labeled `.xls` record | Both requests completed; static ML returned `pe-static-v1` and `content-analysis-static-v3` scores respectively. | Local analyzer/model integration smoke check only; not a malicious-sample or efficacy benchmark. |
+| STATIC-VER-004 | Reprocess Office archive with content schema v4 and compare models on the same SHA-deduplicated test split at threshold 0.5 | Overall v3/v4 balanced accuracy: 94.7% / 96.7%; `.xls` malicious recall: 41.1% / 89.1%. `.xls` false alarms: 1 / 12 among 240 benign records. | Same archive informed refinement; labels are folder-derived and split is not grouped by malware family. Results are diagnostic, not independent generalization evidence. |
 
 ## Test inventory
 
@@ -110,7 +111,7 @@ No mock, synthetic, or unit test replaces a live sandbox containment review or l
 | ID | Risk | Impact | Response |
 | --- | --- | --- | --- |
 | RISK-001 | Sandbox source can be mistaken for proven containment. | Critical if real malware is executed. | Use inert fixtures until transfer, export, isolation, reset, cleanup, and handling are independently validated. |
-| RISK-002 | Static model quality and optional-stage availability are limited. | `.xls` recall is weak; sandbox, behavioral ML, and LLM are gated. | Improve static labels/features and verify optional services independently. |
+| RISK-002 | Static model quality and optional-stage availability are limited. | `.xls` recall improved on the current split, but corpus labels are folder-derived and family grouping is absent; sandbox, behavioral ML, and LLM are gated. | Seek independently labeled, family-separated validation and verify optional services independently. |
 | RISK-003 | Synthetic workflow can be mistaken for real efficacy. | Unsupported accuracy/generalization claims. | Label generated metrics synthetic; add real dataset/model cards, family grouping, thresholds, and reproducible results. |
 | RISK-004 | Uploads, telemetry, URLs, indicators, hashes, and accounts may be sensitive. | Local or external disclosure. | Define retention, deletion, access, redaction, and provider-data policies. |
 | RISK-005 | Verification may be limited by dependencies, browsers, or unavailable services. | Source presence may be reported as exercised behavior. | Record exact commands and blockers; separate unit/mock results from live checks. |
@@ -122,7 +123,7 @@ No mock, synthetic, or unit test replaces a live sandbox containment review or l
 - The queue is single-process; PostgreSQL does not create a distributed worker fleet.
 - The default PE analyzer is a mock.
 - The two default static ML artifacts are tracked. Processed Office records remain local.
-- Office `.xls` recall is weak; the corpus has no family labels and labels were not independently adjudicated.
+- The Office `.xls` result improved on the current split, but the corpus has no family labels and labels were not independently adjudicated.
 - Report history does not fully render every current stage.
 - Dynamic constants and service configuration are environment-specific; live safety is unverified.
 - Remote-thread telemetry can remain an adapter blind spot.

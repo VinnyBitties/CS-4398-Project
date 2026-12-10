@@ -60,6 +60,24 @@ def start_service(stack, command, name, health_url, marker):
     raise RuntimeError(f"{name} did not become healthy at {health_url}. Check the service output above.")
 
 
+def ensure_office_analysis_support(python: str) -> None:
+    """Install oletools into the same Python environment used by the analyzer."""
+    available = subprocess.run(
+        [python, "-c", "import oletools"], cwd=BACKEND,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    if available.returncode == 0:
+        return
+
+    requirements = BACKEND / "scripts" / "requirements-content.txt"
+    print("Installing Office macro-analysis dependencies...", flush=True)
+    result = subprocess.run(
+        [python, "-m", "pip", "install", "-r", str(requirements)], cwd=BACKEND
+    )
+    if result.returncode:
+        raise RuntimeError("Could not install Office macro-analysis dependencies.")
+
+
 def main() -> int:
     node = command_for("node")
     npm = command_for("npm")
@@ -83,6 +101,7 @@ def main() -> int:
             }));
         """], cwd=BACKEND, text=True)
         config = json.loads(settings)
+        ensure_office_analysis_support(config["python"])
         site_url = f"http://localhost:{config['port']}/"
         backend_health = f"{site_url}api/health"
         behavioral_url = urllib.parse.urlsplit(config["behavioralUrl"])

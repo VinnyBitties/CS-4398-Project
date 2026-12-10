@@ -18,7 +18,7 @@ The branch provides a runnable local web/backend prototype with optional account
 
 Additional source is present but not a complete verified layered deployment:
 
-- Static ML is registered after static evidence and has separate PE and non-PE model paths. The default artifacts are committed. Office `.xls` performance is weak and PE generalization still needs broader evaluation.
+- Static ML is registered after static evidence and has separate PE and non-PE model paths. The default artifacts are committed. Office `.xls` recall improved with content schema v4, while family-independent validation and broader PE evaluation remain open.
 - The behavioral ML tooling has a reproducible synthetic workflow and end-to-end saved-model test, and a separate native Sysmon validation workflow uses the retained, redacted capture records.
 - `dynamic_telemetry/api.py` expresses a KVM/QEMU/Sysmon detonation service, but sample transfer, EVTX export, containment, reset, and live operation are not verified.
 - The LLM component can perform demo indicator lookup and optionally call Groq model `openai/gpt-oss-20b`; it does not implement ATT&CK mapping or evidence citations.
@@ -66,7 +66,7 @@ This remains the target layered architecture. PE and content static ML are integ
 | Signature analysis | SHA-256 lookup and YARA matching. | Local backend catalog plus optional analyzer reputation/YARA; production feed not selected. |
 | File routing/content analysis | Identify content and gather non-PE static evidence. | Default `file_type`/`content_analysis` stages cover bounded multi-format evidence. |
 | Static PE extraction | Headers, sections, entropy, imports, APIs, strings, and resources. | Implemented in `malware_detection/` with schema 1.2.0; opt-in behind backend routing. |
-| Static ML | Train, validate, and score before execution. | Separate PE/non-PE paths integrated; Office model trained from local labeled corpus; `.xls` recall and family-independent evaluation remain weak. |
+| Static ML | Train, validate, and score before execution. | Separate PE/non-PE paths integrated; Office model trained from local labeled corpus; `.xls` recall improved on the available split, but family-independent validation remains needed. |
 | Dynamic sandbox | Isolated execution, snapshots, and guest instrumentation. | Service source and client present; working transfer/export/containment not verified. |
 | Runtime telemetry | Processes, registry, files, network, and API behavior. | Sysmon EVTX parser and adapters present; no verified live collection result. |
 | Behavioral ML | Parse telemetry, train/validate, and score behavior. | Synthetic workflow, parser, heuristic, models, thresholding, inference, evaluation, and tests present; no real artifact/data. |

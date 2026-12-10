@@ -25,7 +25,8 @@ SCRIPT_STATIC_FORMATS = ("shell", "python")
 # Independent schema for backend file_type/content_analysis reports. Keep this
 # separate from behavioral features: the two report sources have different
 # meaning and may be present for different files.
-STATIC_FEATURE_SCHEMA_VERSION = "content-analysis-static-v3"
+STATIC_FEATURE_SCHEMA_VERSION_V3 = "content-analysis-static-v3"
+STATIC_FEATURE_SCHEMA_VERSION = "content-analysis-static-v4"
 STATIC_CATEGORY_VALUES = [
     "executable", "installer", "office", "pdf", "script", "source",
     "archive", "shortcut", "web", "unknown",
@@ -48,7 +49,7 @@ STATIC_FINDING_IDS = [
     "member_pdf_name_obfuscation", "member_unc_path_link", "ole_package",
     "remote_ole_object", "remote_template", "risky_members", "unc_path_link", "vba_macros",
 ]
-STATIC_FEATURE_COLUMNS = [
+STATIC_FEATURE_COLUMNS_V3 = [
     *(f"category_{value}" for value in STATIC_CATEGORY_VALUES),
     *(f"format_{value}" for value in STATIC_FORMAT_VALUES),
     "extension_mismatch", "file_truncated", "finding_count",
@@ -56,6 +57,17 @@ STATIC_FEATURE_COLUMNS = [
     *(f"finding_id_{finding_id}" for finding_id in STATIC_FINDING_IDS),
     "finding_id_unknown_count",
 ]
+STATIC_FEATURE_COLUMNS = [
+    *STATIC_FEATURE_COLUMNS_V3,
+    # Counts from the analyzer's structured macro evidence. Persisted training
+    # records store counts only, not extracted macro strings.
+    "macro_autoexec_evidence_count",
+    "macro_suspicious_keyword_evidence_count",
+]
+STATIC_CONTENT_SCHEMA_COLUMNS = {
+    STATIC_FEATURE_SCHEMA_VERSION_V3: STATIC_FEATURE_COLUMNS_V3,
+    STATIC_FEATURE_SCHEMA_VERSION: STATIC_FEATURE_COLUMNS,
+}
 
 # Independent schema for the malware_detection PE report.
 STATIC_PE_FEATURE_SCHEMA_VERSION = "pe-static-v2"

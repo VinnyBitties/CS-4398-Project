@@ -18,6 +18,7 @@ ML/models/validation-2026-12-09/*
 !ML/models/validation-2026-12-09/website-static-smoke.json
 ML/.venv-runtime/
 ML training data/content-static/
+ML training data/content-static-v4/
 ML training data/pe-holdout/
 ML training data/pe-refinement/
 ML training data/pe-official/

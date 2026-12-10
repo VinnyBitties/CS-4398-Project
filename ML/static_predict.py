@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from config import (
-    STATIC_FEATURE_COLUMNS, STATIC_FEATURE_SCHEMA_VERSION,
+    STATIC_FEATURE_SCHEMA_VERSION, STATIC_CONTENT_SCHEMA_COLUMNS,
     STATIC_PE_FEATURE_COLUMNS, STATIC_PE_FEATURE_SCHEMA_VERSION,
     PDF_FEATURE_SCHEMA_VERSION, PDF_MAX_BYTES,
     SCRIPT_STATIC_FORMATS, SCRIPT_STATIC_SCHEMA_VERSION,
@@ -50,17 +50,15 @@ def predict(payload: dict[str, Any], pe_model_path: str | None = None,
         model_path = pe_model_path or os.environ.get("STATIC_PE_MODEL")
     elif isinstance(content_report, dict) and isinstance(file_type, dict):
         modality, schema_version = "content", STATIC_FEATURE_SCHEMA_VERSION
-        columns = STATIC_FEATURE_COLUMNS
+        features = extract_static_features(file_type, content_report)
         model_path = content_model_path or os.environ.get("STATIC_CONTENT_MODEL")
     else:
         return unavailable(None, None, "static_evidence_missing")
     if not model_path or not Path(model_path).is_file():
         return unavailable(modality, schema_version, "model_not_configured")
 
+    pdf_bytes = None
     if modality == "pdf":
-        from pdf_features import PDF_FEATURE_COLUMNS, extract_pdf_features
-
-        columns = PDF_FEATURE_COLUMNS
         sample_path = payload.get("sample_path")
         if not sample_path:
             return unavailable(modality, schema_version, "pdf_bytes_missing")
@@ -81,8 +79,21 @@ def predict(payload: dict[str, Any], pe_model_path: str | None = None,
     expected = {"version": schema_version, "modality": modality}
     if modality == "script":
         expected["format"] = file_format
-    else:
+    elif modality == "pdf":
+        from pdf_features import PDF_FEATURE_COLUMNS, extract_pdf_features
+
+        columns = PDF_FEATURE_COLUMNS
         expected["columns"] = list(columns)
+    elif modality == "pe":
+        columns = STATIC_PE_FEATURE_COLUMNS
+        expected["columns"] = list(columns)
+    else:
+        model_version = schema.get("version") if isinstance(schema, dict) else None
+        columns = STATIC_CONTENT_SCHEMA_COLUMNS.get(model_version)
+        if columns is None:
+            raise ValueError("Configured content model has an unsupported feature schema; retrain it.")
+        schema_version = model_version
+        expected = {"version": schema_version, "columns": list(columns), "modality": modality}
     if schema != expected or (modality != "script" and getattr(model, "n_features_in_", None) != len(columns)):
         raise ValueError(f"Configured {modality} model has an incompatible feature schema; retrain it.")
     if modality == "pdf":
@@ -90,7 +101,9 @@ def predict(payload: dict[str, Any], pe_model_path: str | None = None,
     elif modality == "script":
         vector = [extract_script_features(file_type, content_report)]
     elif modality == "pe":
-        features = extract_pe_features(static_report, set(getattr(model, "sentinel_known_benign_publishers_", [])))
+        features = extract_pe_features(
+            static_report, set(getattr(model, "sentinel_known_benign_publishers_", []))
+        )
         vector = np.asarray([[features[column] for column in columns]], dtype=float)
     else:
         features = extract_static_features(file_type, content_report)

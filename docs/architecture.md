@@ -88,7 +88,7 @@ Stages with `shouldRun()` that do not apply create no result row. A stage except
 | Persistence | Backend stores/routes/queue | SQLite or PostgreSQL adapter | Shared logical schema in `backend/src/db.js`. |
 | File detection/content evidence | `backend/scripts/content_analyze.py` | Pipeline/dashboard/LLM | JSON stdin/stdout through `runPythonJson`; analyzer version 1.0.0. |
 | PE evidence | `malware_detection/analyze.py` | Backend, dashboard, PE static ML | One JSON stdout object; schema 1.0.0–1.2.0 accepted. |
-| Static ML | `ML/static_predict.py` | Backend pipeline and reports dashboard | JSON stdin/stdout; separate `pe-static-v1` and `content-analysis-static-v3` joblib artifacts. |
+| Static ML | `ML/static_predict.py` | Backend pipeline and reports dashboard | JSON stdin/stdout; separate `pe-static-v1` and `content-analysis-static-v4` joblib artifacts. |
 | Sandbox | `dynamic_telemetry/api.py` | `sandboxClient.js` | Multipart `/detonate`; source contract exists, live transfer/export not verified. |
 | Sandbox-to-ML | Sandbox report | `sandboxToMl.js`, then ML HTTP service | Validates telemetry and normalizes known field variants. |
 | Behavioral inference | `ML/predict.py --serve` | Backend HTTP stage | POST JSON; risk/anomaly/evidence plus schema and artifact metadata. |

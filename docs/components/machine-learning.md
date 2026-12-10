@@ -4,7 +4,7 @@
 
 `ML/` contains separate behavioral and static paths. Behavioral ML validates sandbox reports and produces a heuristic or trained result. Static ML selects one of two classifiers: PE analyzer evidence or non-PE file-type/content-analysis evidence. The static inference and backend integration are implemented; the behavioral model has a reproducible synthetic workflow.
 
-The behavioral workflow's synthetic records are not malware-detection evidence. The default PE and content joblib models ship with the repository. The processed Office corpus is ignored and is only needed for retraining. Office `.xls` performance is weak, PE generalization needs a broader held-out evaluation, and the corpus labels/family splits are limited.
+The behavioral workflow's synthetic records are not malware-detection evidence. The default PE and content joblib models ship with the repository. The processed Office corpus is ignored and is only needed for retraining. The Office `.xls` model was refined with aggregate macro-evidence counts, but evaluation is still limited by folder-derived labels and missing family grouping. PE generalization also needs broader held-out evaluation.
 
 ## Source layout
 
@@ -114,8 +114,10 @@ the PE report and `STATIC_PE_MODEL`; other formats use `file_type` plus
 `content_analysis` and `STATIC_CONTENT_MODEL`. The artifacts have independent
 feature contracts and schema checks. Content `risk_level` is validated but
 excluded as an ML feature because it is derived from the findings. The content
-schema `content-analysis-static-v3` uses explicit features for known finding
-IDs instead of hashed buckets.
+schema `content-analysis-static-v4` uses explicit features for known finding
+IDs plus counts of structured macro auto-execution and suspicious-keyword
+evidence. The corpus stores these counts without retaining the extracted macro
+strings. Inference remains compatible with v3 artifacts.
 
 Train PE from the development handoff or non-PE records from a JSON array:
 
@@ -410,37 +412,69 @@ extracted):
 ```bash
 PYTHONPATH=ML ML/.venv-runtime/bin/python ML/prepare_content_corpus.py \
   --archive "/path/to/Malicious MS Office documents dataset.zip" \
-  --out-dir "ML training data/content-static" --workers 4
+  --out-dir "ML training data/content-static-v4" --workers 8
+PYTHONPATH=ML ML/.venv-runtime/bin/python ML/train_static.py \
+  --records "ML training data/content-static-v4/train.json" \
+  --out-dir "ML training data/content-static-v4/models" --threshold 0.5
+PYTHONPATH=ML ML/.venv-runtime/bin/python ML/evaluate_static.py \
+  --model "ML training data/content-static-v4/models/static_content.joblib" \
+  --validation-records "ML training data/content-static-v4/validation.json" \
+  --test-records "ML training data/content-static-v4/test.json" \
+  --manifest "ML training data/content-static-v4/manifest.csv" \
+  --out "ML training data/content-static-v4/evaluation.json"
 ```
 
-Evaluate the content classifier with the validation partition for threshold
-selection and the untouched test partition for reporting:
+The active artifact was retrained with v4 features at the existing 0.5
+threshold after the candidate comparison below. The earlier v3 artifact is
+preserved locally as
+`ML training data/content-static-v4/models/static_content.baseline-v3.joblib`.
+The runtime needs `oletools` installed to populate the detailed macro evidence;
+`start_project.py` installs the Office-analysis requirements if `oletools` is
+missing.
+
+### Office macro-evidence refinement
+
+The old feature set recorded whether macro auto-execution and suspicious
+keywords were present, but discarded the number of distinct evidence items.
+In a 40 benign / 40 malicious `.xls` validation sample, malicious records had
+291 suspicious-keyword evidence items versus 72 in benign records. Schema v4
+adds two aggregate counts for those findings; it does not store the macro
+strings.
+
+The regenerated archive produced 18,525 unique records from 18,539 entries,
+with 12,963 training records. The committed v4 model was trained from the
+preceding processing pass, which retained 18,523 records and 12,962 training
+rows; the regenerated split below was used to rescore both artifacts. On the
+same 2,788-record test split and at the
+unchanged 0.5 threshold, the v3 baseline had 94.8% balanced accuracy and 91.7%
+malicious recall. The v4 model had 96.8% balanced accuracy and 97.4%
+malicious recall, with 17 benign false alarms versus 9 for v3. On `.xls`,
+v3 recall was 41.5% (0 false alarms among 241 benign files); v4 recall was 89.1%
+(11 false alarms among 241 benign files). These are encouraging same-corpus
+results, not a fresh independent benchmark: labels come from archive folders,
+the split is SHA-deduplicated but not malware-family grouped, and the archive
+has already informed project development.
+
+The v4 candidate was selected using training and validation data; the test
+partition was not used to tune the threshold. Keep 0.5 as the active threshold
+for this comparison rather than choosing a new cutoff from the test results.
+
+For comparison, the current v4 model can also be evaluated with the same
+validation/test files:
 
 ```bash
 PYTHONPATH=ML ML/.venv-runtime/bin/python ML/evaluate_static.py \
   --model ML/models/static_content.joblib \
-  --validation-records "ML training data/content-static/validation.json" \
-  --test-records "ML training data/content-static/test.json" \
-  --manifest "ML training data/content-static/manifest.csv" \
-  --out "ML training data/content-static/evaluation-v3.json"
+  --validation-records "ML training data/content-static-v4/validation.json" \
+  --test-records "ML training data/content-static-v4/test.json" \
+  --manifest "ML training data/content-static-v4/manifest.csv" \
+  --out "ML training data/content-static-v4/active-evaluation.json"
 ```
 
-The latest Office evaluation selected threshold 0.427 on validation but made no
-difference to test predictions versus the 0.5 default, so the trained model
-retains 0.5. Test performance was 92.6% accuracy and 0.978 ROC-AUC overall;
-`.xls` accuracy was 68.0% with 40.0% malicious recall. This corpus has folder
-labels that were not independently adjudicated and no malware-family metadata;
-the SHA-deduplicated random split does not establish family-independent or
-current-threat performance. Lowering the threshold increases benign `.xls`
-false positives, so the current threshold remains unchanged.
-
-The Office corpus was rebuilt on November 30, 2026 from the local 2.7 GB
-archive: 18,539 entries analyzed, 18,525 unique records retained, and 12,963
-training records. The active `ML/models/static_content.joblib` was retrained
-from that training split with schema `content-analysis-static-v3` and threshold
-0.5. Direct inference now returns `status: scored` for both PE and content
-reports. If a checkout reports static ML as unavailable, check that the
-configured model artifact exists. The default PE and content artifacts are tracked in `ML/models/`.
+Direct inference returns `status: scored` for both PE and content reports. If
+a checkout reports static ML as unavailable, check that the configured model
+artifact exists. The default PE and content artifacts are tracked in
+`ML/models/`.
 
 ## EMBER2024 PDF static model
 

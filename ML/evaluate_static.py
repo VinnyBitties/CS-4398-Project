@@ -14,7 +14,7 @@ from sklearn.metrics import (
     precision_score, recall_score, roc_auc_score,
 )
 
-from config import STATIC_FEATURE_COLUMNS, STATIC_FEATURE_SCHEMA_VERSION
+from config import STATIC_CONTENT_SCHEMA_COLUMNS
 from static_features import extract_static_features
 
 
@@ -26,10 +26,12 @@ def read_records(path: Path) -> list[dict[str, Any]]:
 
 
 def predict_records(model: Any, records: list[dict[str, Any]]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    expected = {"modality": "content", "version": STATIC_FEATURE_SCHEMA_VERSION,
-                "columns": list(STATIC_FEATURE_COLUMNS)}
+    schema = getattr(model, "sentinel_static_feature_schema_", None)
+    version = schema.get("version") if isinstance(schema, dict) else None
+    columns = STATIC_CONTENT_SCHEMA_COLUMNS.get(version)
+    expected = {"modality": "content", "version": version, "columns": list(columns or [])}
     if getattr(model, "sentinel_static_feature_schema_", None) != expected:
-        raise ValueError(f"model schema mismatch; expected {STATIC_FEATURE_SCHEMA_VERSION}")
+        raise ValueError("model schema mismatch or unsupported content schema")
     labels, vectors, formats = [], [], []
     for index, row in enumerate(records):
         if row.get("modality") != "content" or type(row.get("label")) is not int or row["label"] not in (0, 1):
@@ -37,7 +39,7 @@ def predict_records(model: Any, records: list[dict[str, Any]]) -> tuple[np.ndarr
         file_type = row.get("file_type")
         features = extract_static_features(file_type, row.get("content_analysis"))
         labels.append(row["label"])
-        vectors.append([features[column] for column in STATIC_FEATURE_COLUMNS])
+        vectors.append([features[column] for column in columns])
         formats.append(file_type.get("format", "unknown"))
     if not labels or len(set(labels)) != 2:
         raise ValueError("evaluation partition must contain both label classes")
@@ -113,11 +115,12 @@ def main() -> None:
     args = parser.parse_args()
     try:
         model = joblib.load(args.model)
+        model_schema = getattr(model, "sentinel_static_feature_schema_", {})
         val_y, val_p, _ = predict_records(model, read_records(args.validation_records))
         test_y, test_p, test_formats = predict_records(model, read_records(args.test_records))
         threshold = select_threshold(val_y, val_p, args.objective)
         result = {
-            "feature_schema_version": STATIC_FEATURE_SCHEMA_VERSION,
+            "feature_schema_version": model_schema["version"],
             "model": str(args.model),
             "threshold_selection": {"partition": "validation", "objective": args.objective,
                                     "threshold": round(threshold, 6),

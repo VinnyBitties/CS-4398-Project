@@ -46,6 +46,18 @@ def extract_static_features(file_type: dict[str, Any], content_analysis: dict[st
             values[feature_name] += 1
         else:
             values["finding_id_unknown_count"] += 1
+        if finding_id in {"macro_autoexec", "macro_suspicious_keywords"}:
+            evidence = finding.get("evidence")
+            evidence_count = finding.get("evidence_count")
+            if isinstance(evidence, list):
+                count = len(evidence)
+            elif evidence_count is not None:
+                count = _nonnegative_int(evidence_count, f"{finding_id}.evidence_count")
+            else:
+                count = 0
+            feature = ("macro_autoexec_evidence_count" if finding_id == "macro_autoexec"
+                       else "macro_suspicious_keyword_evidence_count")
+            values[feature] += count
     return values
 
 

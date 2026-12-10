@@ -72,10 +72,20 @@ def _analyze_member(task: tuple[str, int, int]) -> dict[str, Any]:
             "category": detected["category"], "format": detected["format"],
             "extension_mismatch": detected["extension_mismatch"], "truncated": False,
         }
+        compact_findings = []
+        for item in findings:
+            compact = {"id": item["id"], "severity": item["severity"]}
+            # Preserve only an aggregate count; don't store strings extracted
+            # from macro source in the training corpus.
+            if item["id"] in {"macro_autoexec", "macro_suspicious_keywords"}:
+                evidence = item.get("evidence")
+                if isinstance(evidence, list):
+                    compact["evidence_count"] = len(evidence)
+            compact_findings.append(compact)
         content_report = {
             "category": detected["category"], "format": detected["format"],
             "risk_level": content_analyze.risk_level(findings),
-            "findings": [{"id": item["id"], "severity": item["severity"]} for item in findings],
+            "findings": compact_findings,
         }
         features = extract_static_features(file_type, content_report)
         return {
