@@ -55,7 +55,7 @@ For a local-only demonstration without the team sandbox VM, copy
 `backend/.env.example` to `backend/.env` and set `SANDBOX_URL=off`. On Windows,
 run the launcher with `py -3.12 start_project.py`.
 
-With Python 3 and Node.js 22 LTS (with npm) installed, start the project from the repository root:
+With Python 3.11 or newer and Node.js 22 LTS (with npm) installed, start the project from the repository root (on macOS the built-in `python3` is 3.9; the launcher finds a newer one, e.g. from `brew install python@3.12`):
 
 ```bash
 python3 start_project.py

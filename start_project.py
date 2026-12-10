@@ -41,12 +41,71 @@ def ml_python_path() -> Path:
     return ML_VENV / "bin" / "python"
 
 
+# scikit-learn 1.9.1 (pinned in requirements.txt to match the bundled models)
+# needs Python 3.11 or newer. macOS's built-in python3 is 3.9.
+MIN_PYTHON = (3, 11)
+PYTHON_CANDIDATES = [f"3.{minor}" for minor in range(14, MIN_PYTHON[1] - 1, -1)]
+
+
+def python_version(command: list[str]) -> tuple[int, int] | None:
+    try:
+        out = subprocess.run(
+            command + ["-c", "import sys; print(sys.version_info[0], sys.version_info[1])"],
+            capture_output=True, text=True, timeout=20,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode:
+        return None
+    try:
+        major, minor = out.stdout.split()
+        return int(major), int(minor)
+    except ValueError:
+        return None
+
+
+def find_recent_python() -> list[str] | None:
+    """A Python >= MIN_PYTHON to build the runtime with: this one, or another installed one."""
+    if sys.version_info[:2] >= MIN_PYTHON:
+        return [sys.executable]
+    candidates: list[list[str]] = []
+    if os.name == "nt":
+        candidates += [["py", f"-{version}"] for version in PYTHON_CANDIDATES]
+    for version in PYTHON_CANDIDATES:
+        found = shutil.which(f"python{version}")
+        if found:
+            candidates.append([found])
+        # Homebrew (Apple silicon, Intel) and python.org installers on macOS.
+        for folder in ("/opt/homebrew/bin", "/usr/local/bin",
+                       f"/Library/Frameworks/Python.framework/Versions/{version}/bin"):
+            path = Path(folder) / f"python{version}"
+            if path.is_file():
+                candidates.append([str(path)])
+    for command in candidates:
+        version = python_version(command)
+        if version and version >= MIN_PYTHON:
+            return command
+    return None
+
+
 def prepare_ml_python() -> Path:
     """Create the isolated runtime used by the backend's Python stages and the behavioral ML service."""
     python = ml_python_path()
+    if python.is_file():
+        version = python_version([str(python)])
+        if version and version < MIN_PYTHON:
+            print(f"The ML Python environment uses Python {version[0]}.{version[1]}; "
+                  f"rebuilding it with Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]} or newer...", flush=True)
+            base = find_recent_python()
+            if not base:
+                raise RuntimeError(missing_python_message())
+            shutil.rmtree(ML_VENV)
     if not python.is_file():
+        base = find_recent_python()
+        if not base:
+            raise RuntimeError(missing_python_message())
         print("Creating the ML Python environment...", flush=True)
-        result = subprocess.run([sys.executable, "-m", "venv", str(ML_VENV)], cwd=ROOT)
+        result = subprocess.run(base + ["-m", "venv", str(ML_VENV)], cwd=ROOT)
         if result.returncode:
             raise RuntimeError("Could not create the ML Python environment.")
 
@@ -87,6 +146,18 @@ def ensure_analyzer_support(python: Path) -> None:
         # static_analysis failed.
         print("Could not install PE analyzer dependencies; PE static analysis will be unavailable.",
               file=sys.stderr, flush=True)
+
+
+def missing_python_message() -> str:
+    needed = f"{MIN_PYTHON[0]}.{MIN_PYTHON[1]}"
+    if sys.platform == "darwin":
+        how = "Install it with `brew install python@3.12`, or from https://www.python.org/downloads/macos/"
+    elif os.name == "nt":
+        how = "Install Python 3.12 from https://www.python.org/downloads/windows/"
+    else:
+        how = "Install python3.12 (and python3.12-venv) with your package manager"
+    return (f"Python {needed} or newer is required for the ML models (this is Python "
+            f"{sys.version_info[0]}.{sys.version_info[1]}). {how}, then run this file again.")
 
 
 def healthy(url: str, marker: str) -> bool:
