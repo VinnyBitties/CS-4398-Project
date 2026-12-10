@@ -9,11 +9,11 @@ Sentinel is a CS 4398 malware-analysis research prototype. It accepts files or U
 | Area | Status | Current capability |
 | --- | --- | --- |
 | Frontend dashboard | Partial | Account or guest access, multi-format upload and URL submission, progress, paged history, static ML scores, behavioral summaries, detailed PE evidence, and an optional AI explanation. |
-| Backend API and orchestration | Partial | Sessions, uploads, SQLite/PostgreSQL storage, jobs, signatures, byte-based routing, PE/content analysis, PE and non-PE static ML, and optional sandbox, behavioral-ML, and LLM stages. |
+| Backend API and orchestration | Partial | Sessions, uploads, SQLite/PostgreSQL storage, jobs, signatures, byte-based routing, PE/content analysis, PE and non-PE static ML, sandbox and behavioral ML with a local opt-out, and an opt-in LLM stage. |
 | Static PE detection | Implemented | Bounded PE metadata, imports, sections, entropy, strings, resources, optional offline reputation and YARA, and report schema 1.2.0. The code falls back to a mock unless the real analyzer is configured. |
 | Non-PE content analysis | Implemented | Detects file content and inspects Office, PDF, scripts, source, archives, shortcuts, and web formats for bounded static evidence. |
-| Static machine learning | Partial | Separate PE and content-analysis joblib models are trained locally and integrated with the scan pipeline. The Office model needs stronger validation, especially for `.xls`; artifacts are not committed. |
-| Behavioral machine learning | Partial | Heuristic scoring plus a reproducible synthetic-data, split, training, threshold, evaluation, artifact-metadata, CLI, and HTTP workflow. No real dataset or trained artifact is committed. |
+| Static machine learning | Partial | The scan pipeline uses separate bundled PE and content-analysis joblib models. Independent evaluation remains limited, especially for PE generalization and Office `.xls` detection. |
+| Behavioral machine learning | Partial | Heuristic scoring plus a reproducible synthetic-data, split, training, threshold, evaluation, artifact-metadata, CLI, and HTTP workflow. Native Sysmon replay uses a retained, redacted evidence handoff. It is a separate validation workflow. |
 | Dynamic analysis | Partial, not safety-verified | FastAPI/KVM/QEMU/Sysmon source and backend integration are present; live detonation, transfer, telemetry export, and containment are unverified. |
 | LLM and threat intelligence | Partial | Demo indicator lookup plus an optional Groq explanation using `openai/gpt-oss-20b`; no MITRE ATT&CK mapping, citations, or production intelligence feed. |
 
@@ -30,7 +30,7 @@ For a file submission, the default pipeline is:
 5. `sandbox` runs against the team sandbox VM by default (`SANDBOX_URL=off` skips it) and its usable telemetry is sent to `behavioral_ml`.
 6. When `LLM_DIR` is configured, `llm` runs last over bounded earlier-stage evidence and indicators.
 
-URL submissions currently use `signature` and, when configured, `llm`; the backend does not fetch submitted URLs. The static ML artifacts and processed Office records are local, ignored files, so a fresh checkout must recreate or receive them.
+URL submissions currently use `signature` and, when configured, `llm`; the backend does not fetch submitted URLs. The two default static ML artifacts are tracked. The processed Office training corpus is ignored and is needed only to retrain the content model.
 
 The dashboard polls stored scan state, loads paged history through `GET /api/samples`, and opens a selected result with `sample_id`. A failed optional stage remains visible without erasing earlier evidence.
 
@@ -51,11 +51,14 @@ python3 -m venv ML/.venv-runtime
 ML/.venv-runtime/bin/python -m pip install -r requirements.txt -r malware_detection/requirements.txt -r backend/scripts/requirements-content.txt
 ```
 
-The PE and Office joblib artifacts are stored locally under `ML/models/`. The
-PE model trains from the tracked development handoff; the content model trains
-from the ignored `ML training data/content-static/train.json` corpus. If that
-corpus is absent, rebuild it from the downloaded labeled Office ZIP with
-`ML/prepare_content_corpus.py` as described in the machine-learning guide.
+The checkout includes `ML/models/static_pe.joblib` and
+`ML/models/static_content.joblib`. See the [machine-learning guide](docs/components/machine-learning.md) for training data, model provenance, and evaluation limits.
+
+Before starting, copy `backend/.env.example` to `backend/.env` if needed and set
+`SANDBOX_URL=off` for a local-only demonstration. On Windows, create the runtime
+with `py -3.12 -m venv ML/.venv-runtime`, run the same pip install using
+`ML/.venv-runtime/Scripts/python.exe`, and set
+`PYTHON_PATH=../ML/.venv-runtime/Scripts/python.exe` in `backend/.env`.
 
 With the Python runtime, Node.js 22 LTS, and npm installed, start the project from the repository root:
 
@@ -63,12 +66,11 @@ With the Python runtime, Node.js 22 LTS, and npm installed, start the project fr
 python3 start_project.py
 ```
 
-On Windows, run `py start_project.py`. The launcher installs backend npm dependencies if needed, starts the API and dashboard, and opens the dashboard in your browser. Press Ctrl+C in the terminal to stop it. You can also start the backend manually:
+On Windows, run `py start_project.py`. The launcher installs backend npm dependencies if needed, starts the API and dashboard, and opens the dashboard in your browser. Press Ctrl+C in the terminal to stop it. You can also start the backend manually using the same settings:
 
 ```bash
 cd backend
 npm install
-cp .env.example .env
 npm run dev
 ```
 
@@ -80,7 +82,7 @@ Safe smoke checks:
 curl http://localhost:3000/api/health
 curl -F "file=@test/fixtures/sample.bin" "http://localhost:3000/api/samples?wait=true"
 curl -H "Content-Type: application/json" \
-  -d '{"url":"http://malware.wicar.org/"}' \
+  -d '{"url":"https://example.com/"}' \
   "http://localhost:3000/api/links?wait=true"
 curl "http://localhost:3000/api/samples?limit=20&offset=0"
 ```
@@ -89,7 +91,7 @@ The example configuration uses `malware_detection/analyze.py` for PE evidence an
 
 ## Optional analysis paths
 
-The `file_type` stage routes recognized non-PE files to `content_analysis`, while the PE analyzer runs for PE/DOS or unknown fallback input. Unknown classifications run both `static_analysis` and `content_analysis`. Windows users should set `PYTHON_PATH` to `ML/.venv-runtime/Scripts/python.exe`.
+The `file_type` stage routes recognized non-PE files to `content_analysis`, while the PE analyzer runs for PE/DOS or unknown fallback input. Unknown classifications run both `static_analysis` and `content_analysis`.
 
 ### Richer content analysis
 
@@ -113,7 +115,7 @@ Set `LLM_DIR=../llm-threat-intelligence` to enable the local bridge. Without `GR
 
 ## Verification
 
-The repository includes documentation integrity, contribution-tracker, backend, dashboard-browser, ML, and malware-detection suites. Fresh results and exact blockers for this snapshot are maintained in [Prototype Status](docs/prototype-status.md#verification-record). A source file or passing mock test is not evidence that a live sandbox or external provider was exercised.
+The repository includes documentation integrity, contribution-tracker, backend, dashboard-browser, ML, and malware-detection suites. Recorded results and environment-specific blockers are maintained in [Prototype Status](docs/prototype-status.md#verification-record). A source file or passing mock test is not evidence that a live sandbox or external provider was exercised.
 
 ## Repository map
 
@@ -140,6 +142,7 @@ tests/                    Project automation and documentation integrity tests
 - [Backend](docs/components/backend.md)
 - [Malware Detection](docs/components/malware-detection.md)
 - [Machine Learning](docs/components/machine-learning.md)
+- [Native ML Validation](docs/components/native-ml-validation.md)
 - [Dynamic Analysis](docs/components/dynamic-analysis.md)
 - [LLM and Threat Intelligence](docs/components/llm-threat-intelligence.md)
 

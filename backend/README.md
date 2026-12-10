@@ -1,17 +1,20 @@
 # Sentinel Backend
 
-The backend is Sentinel's Express REST API, database, job queue, analysis orchestrator, and static-site host. This guide describes `dev-branch` on 2026-11-19.
+The backend is Sentinel's Express REST API, database, job queue, analysis orchestrator, and static-site host.
 
 ## Quick start
+
+Create the Python runtime from the [root quick start](../README.md#quick-start).
 
 ```bash
 cd backend
 npm install
 cp .env.example .env
+# Set SANDBOX_URL=off in .env for a local-only run.
 npm run dev
 ```
 
-Open `http://localhost:3000/`. The default path needs Node.js plus Python 3 and uses local SQLite, the safe signature catalog, byte-based file detection/content analysis, and a mock PE analyzer.
+Open `http://localhost:3000/`. The default path needs Node.js plus Python 3 and uses local SQLite, the safe signature catalog, byte-based file detection/content analysis, and the real PE analyzer selected by the environment template. With no analyzer setting, the backend uses the mock PE analyzer.
 
 > Use inert fixtures only. Configuring `SANDBOX_URL` does not prove that the dynamic environment is safe for real malware.
 
@@ -37,7 +40,7 @@ Submit routes return `202` by default. `?wait=true` waits up to `WAIT_TIMEOUT_MS
 5. `sandbox` and `behavioral_ml` unless `SANDBOX_URL=off` (blank or unset uses the team VM, `http://9.160.32.135:8000`).
 6. `llm` when `LLM_DIR` is set.
 
-If either static model artifact is missing, that modality returns `unavailable` with reason `model_not_configured`.
+The default PE and content artifacts are bundled. If the configured artifact is missing, that modality returns `unavailable` with reason `model_not_configured`. An incompatible artifact fails the stage.
 
 A conditional stage that does not apply creates no result row. A thrown stage error is stored on that stage and later stages are still considered.
 

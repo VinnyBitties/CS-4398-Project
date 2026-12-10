@@ -18,8 +18,8 @@ The branch provides a runnable local web/backend prototype with optional account
 
 Additional source is present but not a complete verified layered deployment:
 
-- Static ML is registered after static evidence and has separate PE and non-PE model paths. Local artifacts are not committed; Office `.xls` performance is weak and PE generalization still needs fuller evaluation.
-- The behavioral ML tooling has a reproducible synthetic workflow and end-to-end saved-model test, but no real dataset or model artifact is committed.
+- Static ML is registered after static evidence and has separate PE and non-PE model paths. The default artifacts are committed. Office `.xls` performance is weak and PE generalization still needs broader evaluation.
+- The behavioral ML tooling has a reproducible synthetic workflow and end-to-end saved-model test, and a separate native Sysmon validation workflow uses the retained, redacted capture records.
 - `dynamic_telemetry/api.py` expresses a KVM/QEMU/Sysmon detonation service, but sample transfer, EVTX export, containment, reset, and live operation are not verified.
 - The LLM component can perform demo indicator lookup and optionally call Groq model `openai/gpt-oss-20b`; it does not implement ATT&CK mapping or evidence citations.
 - The dashboard shows history, static ML scores, behavioral summaries, stage state, and detailed PE evidence; some content-analysis and LLM detail views remain incomplete.
@@ -42,7 +42,7 @@ This remains the target layered architecture. PE and content static ML are integ
 | --- | --- | --- | --- |
 | FR01 | Accept files through web upload or API. | Implemented | Dashboard and `POST /api/samples` accept multi-format uploads; `file_type` identifies bytes after storage. |
 | FR02 | Query file hashes against a known signature database. | Partial | Local safe-demo catalog, optional bulk list, analyzer reputation cache, and optional YARA exist; no production feed is selected. |
-| FR03 | Compute a static ML malicious-probability score. | Partial | Separate PE and content feature schemas, trainers, joblib predictors, backend stage, and dashboard score display exist; local artifacts and validation remain limited. |
+| FR03 | Compute a static ML malicious-probability score. | Partial | Separate PE and content feature schemas, trainers, joblib predictors, backend stage, and dashboard score display exist; independent validation remains limited. |
 | FR04 | Detonate unknown binaries in an isolated sandbox. | Partial | Client, pipeline stage, FastAPI/KVM/QEMU/Sysmon source, and mock tests exist; live operation and isolation are unverified. |
 | FR05 | Compute a behavioral ML risk score. | Partial | Parser, heuristic, synthetic data/training workflow, HTTP service, backend adapter, and tests exist; no real artifact and no verified live sandbox input. |
 | FR06 | Generate an LLM report mapped to MITRE ATT&CK tactics. | Partial | Bounded evidence, demo intelligence, and optional Groq explanation exist; ATT&CK mapping and citations do not. |

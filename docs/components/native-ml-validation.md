@@ -61,6 +61,10 @@ The saved native input uses the `cfd-unified-input-v1` envelope with matching
 sample and run identifiers. See the [recorded handoff](../../ML%20training%20data/README.md)
 for the retained evidence format.
 
+The handoff verifier checks exact file bytes. On Windows, use a Git archive made with
+`git -c core.autocrlf=false archive` or a checkout that preserves LF line endings. CRLF conversion
+changes the expected checksums.
+
 ```powershell
 .venv/Scripts/python.exe -B ML/validate_native.py evaluate --fresh-manifest path/to/manifest.json --artifact ML/models/native-validation/candidate.joblib --out ML/models/native-validation/fresh.json
 ```

@@ -4,7 +4,7 @@
 
 `ML/` contains separate behavioral and static paths. Behavioral ML validates sandbox reports and produces a heuristic or trained result. Static ML selects one of two classifiers: PE analyzer evidence or non-PE file-type/content-analysis evidence. The static inference and backend integration are implemented; the behavioral model has a reproducible synthetic workflow.
 
-The behavioral workflow's synthetic records are not malware-detection evidence. Local static model artifacts and the processed Office corpus are ignored by Git and must be rebuilt or supplied on another checkout. Office `.xls` performance is weak, PE generalization needs a broader held-out evaluation, and the corpus labels/family splits are limited.
+The behavioral workflow's synthetic records are not malware-detection evidence. The default PE and content joblib models ship with the repository. The processed Office corpus is ignored and is only needed for retraining. Office `.xls` performance is weak, PE generalization needs a broader held-out evaluation, and the corpus labels/family splits are limited.
 
 ## Source layout
 
@@ -248,7 +248,7 @@ is backed up at `ML training data/pe-official/models/static_pe.pre-portableapps-
 the earlier pre-Claude version
 is backed up at `ML training data/pe-official/models/static_pe.pre-claude.joblib`;
 the original model is at `ML training data/pe-official/models/static_pe.baseline.joblib`.
-All model artifacts are ignored by Git. The active model was later replaced by
+Experimental artifacts from this sweep stay local. The two default static model files are tracked. The active model was later replaced by
 the 384-record refinement described below; its threshold remains 0.5.
 
 For a new comparison, a fresh Thcrull cohort excluded the earlier holdout,
@@ -440,12 +440,11 @@ training records. The active `ML/models/static_content.joblib` was retrained
 from that training split with schema `content-analysis-static-v3` and threshold
 0.5. Direct inference now returns `status: scored` for both PE and content
 reports. If a checkout reports static ML as unavailable, check that the
-configured model artifact exists; model files are ignored by Git and are not
-included in a fresh checkout.
+configured model artifact exists. The default PE and content artifacts are tracked in `ML/models/`.
 
 ## Tests
 
-Six modules contain 39 tests:
+The behavioral and native validation tests include:
 
 - `ML/test_report_parser.py`
 - `ML/test_build_dataset.py`
@@ -453,6 +452,7 @@ Six modules contain 39 tests:
 - `ML/test_training.py`
 - `ML/test_prediction_metadata.py`
 - `ML/test_end_to_end.py`
+- `ML/test_validate_native.py`
 
 Run:
 
@@ -475,10 +475,10 @@ Fresh 2026-11-19 results appear in [Prototype Status](../prototype-status.md#ver
 ## Known limitations
 
 - No model/dataset card or external benchmark for static malware detection.
-- Local static model artifacts and Office records are not committed.
+- The processed Office training records and experimental artifacts stay local.
 - Office `.xls` detection is weak and family-independent validation is unavailable.
 - No held-out-family result.
-- No feature-importance export or calibration workflow.
+- Static production calibration and feature-importance export remain open. The separate [native validation workflow](native-ml-validation.md) fits and evaluates a calibrator for the Sysmon candidate.
 - PE evaluation currently covers a SHA-disjoint subset from the same source as
   training; no independent external or family-held-out PE evaluation exists.
 - Random record splitting cannot establish independence between related real samples/families.

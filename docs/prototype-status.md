@@ -2,7 +2,7 @@
 
 ## Reporting basis
 
-This record describes the project state as of 2026-11-29. Source, executable configuration, schemas, current test inventory, and commands recorded here take precedence over historical prose.
+This record describes the project state at source revision `388fa2e`. The verification table preserves the original execution dates and environments. Source, executable configuration, schemas, current test inventory, and commands recorded here take precedence over historical prose.
 
 ### Status vocabulary
 
@@ -18,10 +18,10 @@ This record describes the project state as of 2026-11-29. Source, executable con
 | Component | Status | Evidence of current capability | Primary gap |
 | --- | --- | --- | --- |
 | Frontend dashboard | Partial | Multi-format submission, auth/guest flow, polling, paged history, static ML scores, behavioral summaries, detailed PE evidence | LLM detail view and accessibility/user evaluation remain |
-| Backend API and orchestration | Partial | Express API, sessions, SQLite/PostgreSQL, jobs, signature, file routing, PE/content analysis, static ML, optional service gates | Local model artifacts; optional services require separate verified environments |
+| Backend API and orchestration | Partial | Express API, sessions, SQLite/PostgreSQL, jobs, signature, file routing, PE/content analysis, static ML, optional service gates | Bundled static models. External services require separate verification. |
 | Static malware detection and PE evidence | Implemented | Analyzer, schema 1.2.0, bounded PE evidence, optional reputation/YARA | Code fallback is a mock; project environment uses real analyzer and requires the local Python runtime |
-| Static machine learning | Partial | Separate PE/content schemas, trainers, joblib predictors, backend stage, dashboard score view | Local artifacts; `.xls` recall weak; family-independent evaluation unavailable |
-| Behavioral feature extraction and machine learning | Partial | Parser, heuristic, synthetic generation/export/split/training/threshold/evaluation, CLI/HTTP, artifact metadata, tests | No real behavioral dataset/model or held-out-family result |
+| Static machine learning | Partial | Separate PE/content schemas, trainers, joblib predictors, backend stage, dashboard score view | Bundled PE/content artifacts. Weak `.xls` recall and limited independent evaluation. |
+| Behavioral feature extraction and machine learning | Partial | Parser, heuristic, synthetic generation/export/split/training/threshold/evaluation, CLI/HTTP, artifact metadata, tests | The runtime scorer has synthetic evaluation. Native replay is offline and prospective validation is pending. |
 | Dynamic sandbox integration | Partial | Backend client/adapter plus FastAPI/KVM/QEMU/Sysmon service source | Sample transfer, EVTX export, containment, cleanup, and live detonation not verified |
 | LLM and threat-intelligence integration | Partial | Bounded evidence, demo indicator analysis, optional Groq `openai/gpt-oss-20b` explanation, bridge tests | No ATT&CK mapping, citations, production feed, or provider evaluation |
 
@@ -31,9 +31,9 @@ This record describes the project state as of 2026-11-29. Source, executable con
 | --- | --- | --- | --- | --- |
 | FR01 | Accept files through web upload or API. | Implemented | `website/dashboard/home.html`, `website/api.js`, `backend/src/routes/samples.js` | Browser list is a convenience; `file_type` byte detection is authoritative. |
 | FR02 | Query file hashes against a known signature database. | Partial | Backend catalog/bulk list; analyzer cache/YARA modules | Default catalog is safe demonstration data; no production feed selected. |
-| FR03 | Compute a static ML malicious-probability score. | Partial | PE and content models, backend stage, dashboard score display | Artifacts are ignored local files; Office labels are folder-derived, `.xls` recall is weak, and PE needs broader held-out evaluation. |
+| FR03 | Compute a static ML malicious-probability score. | Partial | PE and content models, backend stage, dashboard score display | Default artifacts are tracked. Office labels are folder-derived, `.xls` recall is weak, and PE needs broader held-out evaluation. |
 | FR04 | Detonate unknown binaries in an isolated sandbox. | Partial | Client, pipeline stage, `dynamic_telemetry/api.py`, mock tests | Transfer, EVTX export, live execution, reset, network isolation, and containment unverified. |
-| FR05 | Compute a behavioral ML risk score from runtime activity. | Partial | Parser, heuristic/models, synthetic end-to-end test, sandbox adapter | No real artifact or dataset; live input depends on the unverified sandbox. |
+| FR05 | Compute a behavioral ML risk score from runtime activity. | Partial | Parser, heuristic/models, synthetic end-to-end test, sandbox adapter | Runtime scoring depends on usable telemetry from the unverified sandbox. Native replay has separate validation evidence. |
 | FR06 | Generate an LLM report mapped to MITRE ATT&CK tactics. | Partial | Evidence adapter, demo intelligence, bridge, optional Groq explanation | No ATT&CK mapping, cited claims, production feed, or provider evaluation. |
 | FR07 | Display scores, telemetry, and reports in one dashboard. | Partial | Paged history, static ML score, stage state, behavioral summary, signature state, detailed PE viewer, AI explanation | Reports omits file-type and content-analysis rows from its stage summary. |
 | FR08 | Log historical scan results for benchmarking and validation. | Implemented | Samples/jobs/results persistence, account scoping, paged API and history UI | No benchmark/export workflow consumes the history. |
@@ -121,12 +121,12 @@ No mock, synthetic, or unit test replaces a live sandbox containment review or l
 - No upload/scan deletion endpoint or retention job exists.
 - The queue is single-process; PostgreSQL does not create a distributed worker fleet.
 - The default PE analyzer is a mock.
-- Static ML has separate PE/content paths, but trained artifacts and processed Office records are ignored local files.
+- The two default static ML artifacts are tracked. Processed Office records remain local.
 - Office `.xls` recall is weak; the corpus has no family labels and labels were not independently adjudicated.
 - Report history does not fully render every current stage.
 - Dynamic constants and service configuration are environment-specific; live safety is unverified.
 - Remote-thread telemetry can remain an adapter blind spot.
-- No real dataset, model card, trained artifact, held-out-family experiment, or efficacy result is committed.
+- The behavioral HTTP scoring workflow has synthetic evaluation. The separate native Sysmon workflow can replay retained capture evidence and still needs prospective validation. See [Native ML Validation](components/native-ml-validation.md).
 - LLM output has no citations, ATT&CK mapper, prompt version, production feed, or evaluation.
 - No production deployment, TLS, monitoring, backup, disaster recovery, artifact storage, or secrets-management design is supplied.
 
@@ -135,7 +135,7 @@ No mock, synthetic, or unit test replaces a live sandbox containment review or l
 1. Validate sandbox sample transfer and EVTX export with inert canaries.
 2. Independently validate containment, network policy, reset, cleanup, and handling before real detonation.
 3. Improve and independently review static labels/evidence, especially `.xls`, and add family-aware validation where provenance permits.
-4. Document the static models and make artifact rebuilding/distribution part of setup.
+4. Expand static-model evaluation and record reproducible artifact provenance.
 5. Add complete content-analysis and LLM report views plus accessibility/user evaluation.
 6. Define cited, versioned LLM/ATT&CK output and provider privacy/cost policy.
 7. Add retention/deletion controls and production deployment security.

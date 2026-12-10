@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-The backend accepts submissions, manages optional accounts, stores history, queues jobs, runs applicable analysis stages, and serves the dashboard. Its status is **Partial**: PE and non-PE static ML are wired into the local pipeline; model artifacts are local, and optional sandbox/behavioral-ML/LLM paths need separate configuration and verification.
+The backend accepts submissions, manages optional accounts, stores history, queues jobs, runs applicable analysis stages, and serves the dashboard. Its status is **Partial**: PE and non-PE static ML are wired into the local pipeline; the default model artifacts are bundled, and the sandbox and behavioral ML paths depend on separate services. LLM remains opt-in.
 
 ## Source layout
 
@@ -37,8 +37,8 @@ Signed-in users see their own scans; guests see guest-scope scans. Detail reques
 | 2 | `file_type` | File; `CONTENT_ANALYZER_PATH` nonempty | Byte-derived category/format and filename warnings |
 | 3a | `static_analysis` | PE/DOS, unknown, or missing/failed type report | Mock or real PE report |
 | 3b | `content_analysis` | Every detected non-PE format, including unknown | Format-specific bounded findings and indicators |
-| 3c | `static_ml` | Every file after available static evidence | Separate PE or content model; unavailable when the matching artifact is absent or incompatible |
-| 4 | `sandbox` | `SANDBOX_URL` | Raw detonation response after validation |
+| 3c | `static_ml` | Every file after available static evidence | Separate PE or content model; unavailable when the matching artifact is absent. Incompatible artifacts fail the stage |
+| 4 | `sandbox` | Files unless `SANDBOX_URL=off` | Raw detonation response after validation |
 | 5 | `behavioral_ml` | Added with sandbox | Score/evidence plus input summary and adapter notes |
 | 6 | `llm` | `LLM_DIR` | Demo threat intelligence, prompt, optional explanation state |
 

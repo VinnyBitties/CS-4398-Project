@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document describes `dev-branch` as implemented or represented on 2026-11-19. Solid paths in the diagrams are available in this repository. Optional paths require configuration, dependencies, or environment setup; source presence does not imply that a live external system or safety boundary was verified.
+This document describes `dev-branch` through source revision `388fa2e`. Solid paths in the diagrams are available in this repository. Optional paths require configuration, dependencies, or environment setup; source presence does not imply that a live external system or safety boundary was verified.
 
 ## System context
 
@@ -74,7 +74,7 @@ Actual ordering and gates are defined in `backend/src/pipeline/stages.js`.
 | 3a | `static_analysis` | File | PE/DOS, unknown category, or failed/disabled `file_type` | Mock PE report by default; real `malware_detection/analyze.py` by configuration. |
 | 3b | `content_analysis` | File | Every detected non-PE format, including unknown | Bounded static evidence for Office, PDF, scripts, source, archives, shortcuts, web, and generic binaries. |
 | 3c | `static_ml` | File | Always registered after static evidence | Separate PE/content joblib model; missing artifacts return unavailable. |
-| 4 | `sandbox` | File | `SANDBOX_URL` | Backend multipart client plus `dynamic_telemetry/api.py` service source; live environment unverified. |
+| 4 | `sandbox` | File | Team VM by default. Set `SANDBOX_URL=off` to skip it. | Backend multipart client plus `dynamic_telemetry/api.py` service source; live environment unverified. |
 | 5 | `behavioral_ml` | File | Added with sandbox | Maps usable sandbox output and calls `BEHAVIORAL_ML_URL`. |
 | 6 | `llm` | File, link | `LLM_DIR` | Demo indicator lookup, evidence prompt, and optional Groq explanation. |
 
@@ -99,7 +99,7 @@ Stages with `shouldRun()` that do not apply create no result row. A stage except
 
 `file_type` reads a bounded capture and identifies content from magic bytes, container structure, or text/extension heuristics. A misleading extension can produce warnings but does not control routing.
 
-Recognized PE/DOS formats go to the PE analyzer. Recognized non-PE content goes to `content_analysis`, which gathers format-specific evidence without executing the file. Unknown classifications run both `static_analysis` and `content_analysis`. `static_ml` follows and selects the PE or content model from the available reports; absent or incompatible models return unavailable instead of benign. Optional packages add macro-source and 7z/RAR/ISO inspection; absence of those packages is reported as reduced coverage rather than a benign result.
+Recognized PE/DOS formats go to the PE analyzer. Recognized non-PE content goes to `content_analysis`, which gathers format-specific evidence without executing the file. Unknown classifications run both `static_analysis` and `content_analysis`. `static_ml` follows and selects the PE or content model from the available reports; missing model files produce an unavailable report. An incompatible model fails the stage. Optional packages add macro-source and 7z/RAR/ISO inspection; absence of those packages is reported as reduced coverage rather than a benign result.
 
 ## Dashboard rendering boundary
 
@@ -126,13 +126,13 @@ Important properties:
 
 See [Azure database notes](../backend/docs/azure-database.md) for the optional PostgreSQL configuration.
 
-## Optional dynamic path
+## Dynamic path
 
-The backend serializes calls to one configured sandbox service. `dynamic_telemetry/api.py` contains KVM/QEMU snapshot commands, QEMU Guest Agent command execution, Sysmon EVTX parsing, a `/health` endpoint, and `/detonate` orchestration.
+The backend serializes calls to one sandbox service. A blank or unset `SANDBOX_URL` selects the team VM. Use `SANDBOX_URL=off` to skip both sandbox and behavioral scoring. `dynamic_telemetry/api.py` contains KVM/QEMU snapshot commands, QEMU Guest Agent command execution, Sysmon EVTX parsing, a `/health` endpoint, and `/detonate` orchestration.
 
 The committed source implements QEMU Guest Agent file transfer and Sysmon EVTX retrieval. Live transfer, network isolation, authentication, failure-safe reset, cleanup, and host containment remain unverified. Therefore a successful import, mock test, or service startup is not live detonation or safety evidence. Do not execute real malware.
 
-## Optional behavioral ML path
+## Behavioral ML path
 
 The sandbox adapter rejects parse errors and unusable/empty telemetry instead of scoring it as zero activity. The ML service supports heuristic output with no models or trusted classifier/anomaly joblib artifacts supplied at startup. Predictions report their source, threshold, feature-schema version, and artifact metadata.
 

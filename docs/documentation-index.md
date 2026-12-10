@@ -2,7 +2,7 @@
 
 ## How to use this index
 
-Status statements describe `dev-branch` as of 2026-11-19. Start with the artifact matching your task. Broad documents summarize and link; source, executable configuration, schemas, tests, and narrow component contracts remain authoritative for exact behavior.
+Status statements reflect `dev-branch` through source revision `388fa2e`. Start with the artifact matching your task. Broad documents summarize and link; source, executable configuration, schemas, tests, and narrow component contracts remain authoritative for exact behavior.
 
 ## Core documents
 
@@ -26,6 +26,8 @@ Status statements describe `dev-branch` as of 2026-11-19. Start with the artifac
 | Machine learning | [Machine-learning component](components/machine-learning.md) | [Synthetic workflow](../ML/SYNTHETIC_DATA.md); static trainers/evaluator and `ML/` source | Partial |
 | Dynamic analysis | [Dynamic-analysis component](components/dynamic-analysis.md) | [Dynamic service README](../dynamic_telemetry/README.md), `dynamic_telemetry/api.py`, backend client/adapter | Partial; live safety/operation not verified |
 | LLM/threat intelligence | [LLM/threat-intelligence component](components/llm-threat-intelligence.md) | [Component README](../llm-threat-intelligence/README.md), [status](../llm-threat-intelligence/STATUS.md), backend adapter/bridge | Partial; ATT&CK mapping absent |
+
+For offline Sysmon model evaluation, see [Native ML Validation](components/native-ml-validation.md) and the retained capture handoff documented in `ML training data/README.md`.
 
 ## Runtime and schema artifacts
 
@@ -54,7 +56,7 @@ Status statements describe `dev-branch` as of 2026-11-19. Start with the artifac
 | `Sentinel_Malware_Detection_Documentation_Form.docx` | PE evidence, reputation, YARA, contract | Malware-detection component and narrow contracts | Kyle / malware detection |
 | `Sentinel_Project_Wide_Documentation_Record.docx` | Requirements, architecture, milestones, risks, evaluation | Overview, architecture, status, this index | Cade / shared project record |
 
-The generator retains recorded historical rows and adds one stable 2026-11-19 reconciliation entry per form. Unknown approvals, milestone dates, production environments, real dataset/model results, provider evaluation, and safety results remain explicit rather than inferred.
+The Word forms preserve the submission record and the 2026-11-19 reconciliation entry. Use the living guides above for current setup and interfaces. Unknown approvals, milestone dates, production environments, real dataset/model results, provider evaluation, and safety results remain explicit rather than inferred.
 
 ## Evidence priority
 

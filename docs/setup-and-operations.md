@@ -2,7 +2,7 @@
 
 ## Supported use
 
-These instructions cover local development and inert demonstrations for `dev-branch` as of 2026-11-19.
+These instructions cover local development and inert demonstrations for `dev-branch`.
 
 > **Safety:** Do not execute real malware. The committed dynamic-service source has not established working sample transfer, EVTX export, network isolation, failure-safe reset, cleanup, or host containment. Use files you are authorized to analyze and disposable local data.
 
@@ -21,25 +21,29 @@ These instructions cover local development and inert demonstrations for `dev-bra
 
 Use isolated Python virtual environments. Joblib artifacts and uploaded samples are untrusted data; never load or execute artifacts from an unknown source.
 
-## Default local startup
+## Local-only startup
+
+Create the Python runtime using the [root quick start](../README.md#quick-start). On Windows, use `Copy-Item .env.example .env` in PowerShell and set the Windows interpreter path in the new file. Preserve any existing local settings.
 
 ```bash
 cd backend
 npm install
 cp .env.example .env
+# Set SANDBOX_URL=off in .env for a local-only run.
 npm run dev
 ```
 
 Open `http://localhost:3000/`. The backend serves `website/` by default, so pages and API share an origin and the HttpOnly session cookie works without separate CORS configuration.
 
-The default file pipeline is:
+The local-only file pipeline runs signature lookup, type detection, applicable static analyzers, and static ML:
 
 ```text
 signature → file_type → static_analysis (PE/DOS/unknown)
                       → content_analysis (every non-PE, including unknown)
+After static evidence: static_ml
 ```
 
-`static_analysis` uses `backend/scripts/mock_analyze.py` unless configured otherwise. `file_type` and `content_analysis` use `backend/scripts/content_analyze.py` and Python's standard library by default.
+`backend/.env.example` selects the real PE analyzer and the bundled PE/content static ML models. With no analyzer setting, the backend falls back to `backend/scripts/mock_analyze.py`. `file_type` and `content_analysis` use `backend/scripts/content_analyze.py` and Python's standard library by default.
 
 Unknown classifications run both `static_analysis` and `content_analysis`; this is the current predicate behavior, not an exclusive branch.
 
@@ -161,7 +165,7 @@ Never commit the key. Before sending non-synthetic data externally, approve prov
 
 `dynamic_telemetry/api.py` defines `/health` and `/detonate` using FastAPI, KVM/QEMU/libvirt commands, QEMU Guest Agent calls, and Sysmon EVTX parsing. Its constants, service account, VM name, snapshot name, paths, and example network address are deployment-specific examples.
 
-The backend uses the team VM address (`http://9.160.32.135:8000`) as its default `SANDBOX_URL` so every clone reaches the shared sandbox; set `SANDBOX_URL=off` to skip it. A configured address is not evidence of containment. A development operator would still need to supply and review all of the following outside source:
+The backend uses the team VM address (`http://9.160.32.135:8000`) as its default `SANDBOX_URL` when the setting is blank or unset. Use `SANDBOX_URL=off` to skip both the sandbox and behavioral ML stages. An explicit HTTP(S) address is reduced to its origin, and a bare host and port uses HTTP. Startup checks `/health` asynchronously and logs the result. Behavioral scoring requires usable telemetry and a reachable `BEHAVIORAL_ML_URL` (default `http://127.0.0.1:8000/`). A configured address is not evidence of containment. A development operator would still need to supply and review all of the following outside source:
 
 1. Dedicated Linux virtualization host and hardened Windows guest.
 2. Exact VM/snapshot identity and a proven revert procedure.
@@ -194,7 +198,7 @@ Use `backend/.env.example` as the exhaustive template.
 | Python/PE | `PYTHON_PATH`, `ANALYZER_SCRIPT_PATH`, `ANALYZER_TIMEOUT_MS` | PE analyzer subprocess |
 | File/content | `CONTENT_ANALYZER_PATH`, `CONTENT_ANALYZER_TIMEOUT_MS` | Default byte detection/non-PE analysis |
 | Signatures | `SIGNATURE_CATALOG_PATH`, `SIGNATURE_HASHLIST_PATH` | Curated catalog and optional bulk hashes |
-| Sandbox | `SANDBOX_URL`, `SANDBOX_DETONATION_SECONDS`, `SANDBOX_TIMEOUT_MS` | Optional detonation service |
+| Sandbox | `SANDBOX_URL`, `SANDBOX_DETONATION_SECONDS`, `SANDBOX_TIMEOUT_MS` | Team VM by default. Set `SANDBOX_URL=off` for local-only operation. |
 | Behavioral ML | `BEHAVIORAL_ML_URL`, `BEHAVIORAL_ML_TIMEOUT_MS` | Optional score service after sandbox |
 | LLM | `LLM_DIR`, `LLM_BRIDGE_PATH`, `LLM_TIMEOUT_MS`, `GROQ_API_KEY` | Optional demo intelligence/explanation |
 | Accounts | `SESSION_TTL_HOURS`, `COOKIE_SECURE`, `ALLOW_REGISTRATION`, `MAX_FAILED_LOGINS` | Session and registration controls |
@@ -218,9 +222,9 @@ npm test
 npm run test:dashboard
 ```
 
-Browser tests require a Playwright Chromium installation or `DASHBOARD_BROWSER_PATH` pointing to compatible Chrome. The browser suite uses synthetic fixtures and a temporary inert backend workflow; it does not verify live detonation.
+The backend npm test scripts preload `test/setup-env.js` to disable the shared sandbox. Browser tests require a Playwright Chromium installation or `DASHBOARD_BROWSER_PATH` pointing to compatible Chrome. The browser suite uses synthetic fixtures and a temporary inert backend workflow; it does not verify live detonation.
 
-Fresh results and environment-specific blockers are recorded in [Prototype Status](prototype-status.md#verification-record).
+Test results and environment-specific blockers are recorded in [Prototype Status](prototype-status.md#verification-record).
 
 ## Troubleshooting
 

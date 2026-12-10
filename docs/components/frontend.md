@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-The frontend provides account/guest entry, multi-format file or URL submission, scan progress, paged scan history, behavioral summaries, and detailed PE evidence. Its status is **Partial**: the primary workflows are connected and have committed Node/Playwright coverage, but not every backend stage has a complete detail view and no formal accessibility/usability evaluation exists. The current Playwright command was blocked by Node/npm platform detection before any browser test ran.
+The frontend provides account/guest entry, multi-format file or URL submission, scan progress, paged scan history, behavioral summaries, and detailed PE evidence. Its status is **Partial**: the primary workflows are connected and have committed Node/Playwright coverage, but not every backend stage has a complete detail view and no formal accessibility/usability evaluation exists. During the November 19 audit, the then-current Playwright command was blocked by WSL Node/npm platform detection. See the [verification record](../prototype-status.md#verification-record).
 
 ## Source layout
 
@@ -18,7 +18,7 @@ The frontend provides account/guest entry, multi-format file or URL submission, 
 | `website/retro*.css`, `retro-loading.js` | Shared retro theme and reduced-motion-aware reveal |
 | `website/dashboard/README.md` | Report UI operation and browser-test instructions |
 
-The backend serves `website/` by default, keeping pages, API, and HttpOnly session cookie on one origin.
+The backend serves `website/` by default, keeping pages, API, and the HttpOnly session cookie on one origin. On a nondefault port, `website/api.js` probes same-origin `/api/health` and uses that origin when the response identifies `sentinel-backend`. A separate static preview falls back to `http://localhost:3000` unless it defines `window.SENTINEL_API_BASE`. The hosted dashboard uses its own origin.
 
 ## User workflows
 
