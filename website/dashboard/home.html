@@ -430,10 +430,6 @@
 			if (r.status === "running" && shown === "waiting") {
 				startStep(step);
 				stepShown[step - 1] = "running";
-			} else if (r.status === "complete" && (r.report?.reason === "not_runnable_in_windows_sandbox" || r.report?.status === "skipped")) {
-				coins[step - 1].classList.remove("spinning");
-				setStepLabel(step, "skipped", "Skipped: Windows can't run this file type");
-				stepShown[step - 1] = "complete";
 			} else if (r.status === "complete" && r.stage === "behavioral_ml" && r.report?.reason === "pdf_behavioral_model_unvalidated") {
 				coins[step - 1].classList.remove("spinning");
 				setStepLabel(step, "skipped", "Unavailable for PDFs");
@@ -547,8 +543,6 @@
 		const ml = find("behavioral_ml");
 		if (ml?.report?.reason === "pdf_behavioral_model_unvalidated") {
 			addRow("Behavioral risk", "PDF behavioral scoring needs a validated model.");
-		} else if (ml?.report?.reason === "not_runnable_in_windows_sandbox") {
-			addRow("Behavioral score", "Not run: the Windows sandbox can't run this file type.");
 		} else if (ml?.report?.advisory_only === true && typeof ml.report.risk_score === "number") {
 			const decision = ml.report.malicious === true ? " · Flagged activity" : ml.report.malicious === false ? " · Below cutoff" : "";
 			addRow("Behavioral score", (ml.report.risk_score * 100).toFixed(1) + "/100 · Advisory" + decision);

@@ -238,21 +238,6 @@ test("a PDF report explains unavailable behavioral scoring and keeps sandbox obs
   assert.match(await page.locator("#activity-message").innerText(), /background activity/);
   assert.equal(await page.locator("#activity-counts td").first().textContent(), "3");
 });
-test("a shell script report says the Windows sandbox could not run it", async t => {
-  const sample = complete();
-  sample.original_filename = "install.sh";
-  sample.results[1] = { stage: "sandbox", status: "complete",
-    report: { status: "skipped", reason: "not_runnable_in_windows_sandbox", format: "shell" } };
-  sample.results[2] = { stage: "behavioral_ml", status: "complete",
-    report: { status: "unavailable", reason: "not_runnable_in_windows_sandbox" } };
-  sample.results.push({ stage: "file_type", status: "complete", report: { format: "shell", category: "script" } });
-  const { page } = await setup(t, { samples: [sample] });
-  await page.goto(origin + "/dashboard/reports.html?sample_id=1");
-  await page.waitForSelector("#scan-content:not([hidden])");
-  assert.equal(await page.locator("#risk-level").innerText(), "Unavailable");
-  assert.match(await page.locator("#risk-source").innerText(), /Windows sandbox can't run this file type/);
-  assert.match(await page.locator("#activity-message").innerText(), /Not run/);
-});
 test("Home exposes View results immediately after submission and hides it on reset", async t => {
   const { page } = await setup(t);
   await page.goto(origin + "/dashboard/home.html");
