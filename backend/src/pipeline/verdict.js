@@ -152,7 +152,8 @@ function computeVerdict(view) {
   const unavailable = [];
   const advisory = [];
   let cleared = false;
-  const results = view.results || [];
+  // A job retry can leave the earlier attempt's completed stage rows behind.
+  const results = [...new Map((view.results || []).map(result => [result.stage, result])).values()];
   const detectedType = results.findLast(result => result.stage === "file_type" && result.status === "complete");
 
   for (const result of results) {

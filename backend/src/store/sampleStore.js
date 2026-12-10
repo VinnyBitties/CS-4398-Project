@@ -76,7 +76,7 @@ async function getSampleView(id) {
   const sample = await getSampleRow(id);
   if (!sample) return null;
   const [job, results] = await Promise.all([latestJobForSample(sample.id), resultsForSample(sample.id)]);
-  const signature = results.find((r) => r.stage === "signature" && r.status === "complete");
+  const signature = results.findLast((r) => r.stage === "signature");
 
   const view = {
     sample_id: sample.id,
@@ -87,7 +87,7 @@ async function getSampleView(id) {
     submitted_url: sample.submitted_url,
     file_size: sample.file_size === null ? null : Number(sample.file_size),
     created_at: sample.created_at,
-    signature_match: signature ? Boolean(signature.signature_match) : null,
+    signature_match: signature?.status === "complete" ? Boolean(signature.signature_match) : null,
     signature_learning: await learnedSignatures.summaryForSample(sample),
     job: job
       ? {

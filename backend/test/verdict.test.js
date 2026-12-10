@@ -128,6 +128,15 @@ test("the worst signal wins and reasons are sorted worst first", () => {
   assert.deepEqual(v.reasons.map((r) => r.level), ["malicious", "suspicious"]);
 });
 
+test("the latest result per stage determines the verdict after a retry", () => {
+  const verdict = computeVerdict(done(
+    ok("static_analysis", { yara: { status: "completed", matches: [{ rule: "Old finding" }] } }),
+    ok("static_analysis", { yara: { status: "completed", matches: [] } }),
+  ));
+  assert.equal(verdict.level, "clean");
+  assert.deepEqual(verdict.checked, ["static_analysis"]);
+});
+
 test("historical PDF behavioral scores do not set the verdict", () => {
   const verdict = computeVerdict(done(
     ok("file_type", { format: "pdf" }),
