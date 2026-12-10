@@ -277,8 +277,36 @@ valid Authenticode signature for Anthropic, PBC. The PE model now uses schema
 represented by verified benign PE training records sets this feature. A valid
 signature from an unknown publisher does not. If the verifier is missing or
 cannot run, scoring continues without this feature. Signature status and signer
-are included in the static ML report. Install `osslsigncode` and optionally set
-`OSSLSIGNCODE_PATH` in the backend environment.
+are included in the static ML report. Each developer machine needs its own
+`osslsigncode` installation; the binary and `backend/.env` are intentionally
+not committed.
+
+When `start_project.py` cannot find the configured verifier, it offers an
+interactive install through the platform package manager. On Ubuntu/Debian it
+uses `apt-get`, on macOS it uses Homebrew, and on Windows it uses WinGet. The
+install may request administrator approval. Declining or running without an
+interactive terminal leaves the verifier optional; the rest of the scan starts
+without publisher evidence. Install manually when preferred:
+
+```bash
+# Ubuntu / Debian
+sudo apt update && sudo apt install osslsigncode
+
+# macOS with Homebrew
+brew install osslsigncode
+```
+
+For Windows, the launcher uses WinGet's `MichalTrojnara.osslsigncode` package.
+If WinGet is unavailable, download and extract the Windows archive from the
+[upstream releases](https://github.com/mtrojnar/osslsigncode/releases), then
+add its executable directory to `PATH`. Confirm the command works with
+`osslsigncode --version`. The tracked `backend/.env.example` uses
+`OSSLSIGNCODE_PATH=osslsigncode`, which resolves through `PATH`; set an absolute
+path in the local `backend/.env` if needed. Restart the backend after changing
+this setting so the static ML child process inherits it. See the [Ubuntu
+package listing](https://packages.ubuntu.com/noble/osslsigncode) and
+[Homebrew formula](https://formulae.brew.sh/formula/osslsigncode) for the
+package-manager entries.
 
 Adding the Claude report as a benign training record reduced its previous score
 from 89.6% to 62.0% before signature features were added. With `pe-static-v2`,

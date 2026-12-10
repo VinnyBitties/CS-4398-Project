@@ -17,6 +17,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 BACKEND = ROOT / "backend"
+ML_SERVER = ROOT / "ML" / "predict.py"
+ML_REQUIREMENTS = ROOT / "requirements.txt"
+ML_VENV = ROOT / "ML" / ".venv-runtime"
 
 
 def command_for(name: str) -> list[str] | None:
@@ -28,6 +31,35 @@ def command_for(name: str) -> list[str] | None:
         if executable:
             return [executable]
     return None
+
+
+def ml_python_path() -> Path:
+    if os.name == "nt":
+        return ML_VENV / "Scripts" / "python.exe"
+    return ML_VENV / "bin" / "python"
+
+
+def prepare_ml_python() -> Path:
+    """Create the isolated runtime used by the behavioral ML service."""
+    python = ml_python_path()
+    if not python.is_file():
+        print("Creating the ML Python environment...", flush=True)
+        result = subprocess.run([sys.executable, "-m", "venv", str(ML_VENV)], cwd=ROOT)
+        if result.returncode:
+            raise RuntimeError("Could not create the ML Python environment.")
+
+    imports = subprocess.run(
+        [str(python), "-c", "import joblib, numpy, sklearn"], cwd=ROOT,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    if imports.returncode:
+        print("Installing behavioral ML dependencies...", flush=True)
+        result = subprocess.run(
+            [str(python), "-m", "pip", "install", "-r", str(ML_REQUIREMENTS)], cwd=ROOT
+        )
+        if result.returncode:
+            raise RuntimeError("Could not install behavioral ML dependencies.")
+    return python
 
 
 def healthy(url: str, marker: str) -> bool:
@@ -78,6 +110,72 @@ def ensure_office_analysis_support(python: str) -> None:
         raise RuntimeError("Could not install Office macro-analysis dependencies.")
 
 
+def find_osslsigncode(configured: str) -> str | None:
+    """Resolve the configured verifier, falling back to the standard PATH name."""
+    configured = configured.strip() or "osslsigncode"
+    if Path(configured).is_file():
+        return str(Path(configured).resolve())
+    return shutil.which(configured) or shutil.which("osslsigncode")
+
+
+def osslsigncode_install_command() -> list[str] | None:
+    if os.name == "nt":
+        winget = command_for("winget")
+        return (winget + ["install", "--exact", "--id", "MichalTrojnara.osslsigncode",
+                          "--source", "winget", "--accept-source-agreements",
+                          "--accept-package-agreements"] if winget else None)
+    if sys.platform == "darwin":
+        brew = command_for("brew")
+        return brew + ["install", "osslsigncode"] if brew else None
+    if sys.platform.startswith("linux") and shutil.which("apt-get"):
+        command = ["apt-get", "install", "-y", "osslsigncode"]
+        if hasattr(os, "geteuid") and os.geteuid() != 0:
+            sudo = command_for("sudo")
+            return sudo + command if sudo else None
+        return command
+    return None
+
+
+def ensure_osslsigncode(configured: str) -> None:
+    """Offer a package-manager install; signature evidence stays optional if declined."""
+    executable = find_osslsigncode(configured)
+    if executable:
+        # Pass the resolved path to the backend and its static-ML child process.
+        os.environ["OSSLSIGNCODE_PATH"] = executable
+        return
+
+    command = osslsigncode_install_command()
+    print("osslsigncode is missing. PE static scoring will lack verified-publisher evidence.",
+          file=sys.stderr, flush=True)
+    if command is None:
+        print("Install osslsigncode and set OSSLSIGNCODE_PATH in backend/.env.",
+              file=sys.stderr, flush=True)
+        return
+    printable = " ".join(command)
+    if not sys.stdin.isatty():
+        print(f"Install it manually with: {printable}", file=sys.stderr, flush=True)
+        return
+    try:
+        answer = input(f"Install osslsigncode now? This uses your system package manager: {printable} [y/N] ")
+    except EOFError:
+        return
+    if answer.strip().casefold() not in {"y", "yes"}:
+        print("Continuing without signature verification.", file=sys.stderr, flush=True)
+        return
+
+    result = subprocess.run(command, cwd=ROOT)
+    if result.returncode:
+        print("osslsigncode installation failed; continuing without signature verification.",
+              file=sys.stderr, flush=True)
+        return
+    executable = find_osslsigncode("osslsigncode")
+    if not executable:
+        print("Installation completed. Restart the launcher so it can find osslsigncode on PATH.",
+              file=sys.stderr, flush=True)
+        return
+    os.environ["OSSLSIGNCODE_PATH"] = executable
+
+
 def main() -> int:
     node = command_for("node")
     npm = command_for("npm")
@@ -98,10 +196,12 @@ def main() -> int:
             console.log(JSON.stringify({
               port: config.port, python: config.pythonPath,
               behavioralUrl: config.sandboxUrl && config.behavioralMlUrl,
+              osslsigncodePath: process.env.OSSLSIGNCODE_PATH || 'osslsigncode',
             }));
         """], cwd=BACKEND, text=True)
         config = json.loads(settings)
         ensure_office_analysis_support(config["python"])
+        ensure_osslsigncode(config["osslsigncodePath"])
         site_url = f"http://localhost:{config['port']}/"
         backend_health = f"{site_url}api/health"
         behavioral_url = urllib.parse.urlsplit(config["behavioralUrl"])
@@ -110,12 +210,10 @@ def main() -> int:
             if behavioral_url.scheme == "http" and behavioral_url.hostname in {"localhost", "127.0.0.1", "::1"}:
                 health_url = behavioral_url._replace(path="/health", query="", fragment="").geturl()
                 if not healthy(health_url, "models"):
-                    python = config["python"]
-                    if not Path(python).is_absolute() and ("/" in python or "\\" in python):
-                        python = str((BACKEND / python).resolve())
+                    python = prepare_ml_python()
                     print(f"Starting behavioral ML at {health_url}", flush=True)
                     running.append(start_service(services, [
-                        python, str(ROOT / "ML" / "predict.py"), "--serve", "--host",
+                        str(python), str(ML_SERVER), "--serve", "--host",
                         behavioral_url.hostname, "--port", str(behavioral_url.port or 80),
                     ], "Behavioral ML", health_url, "models"))
 
