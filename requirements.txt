@@ -4,3 +4,4 @@ numpy
 # load with other versions. Retrain the models before changing this.
 scikit-learn==1.9.1
 groq
+openai

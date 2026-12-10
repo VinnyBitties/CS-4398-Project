@@ -116,7 +116,10 @@ function buildLlmInput(sample, reports = {}) {
   if (reports.behavioral_ml) ml.behavioral = reports.behavioral_ml;
 
   const sandbox = reports.sandbox;
-  const dynamic = sandbox ? { summary: sandbox.summary || {}, telemetry: trimTelemetry(sandbox.telemetry) } : {};
+  const dynamic = sandbox ? {
+    summary: sandbox.summary || {}, telemetry: trimTelemetry(sandbox.telemetry),
+    sample_attribution_reported: Boolean(sandbox.collection?.sample_process_guid),
+  } : {};
 
   return {
     report: {

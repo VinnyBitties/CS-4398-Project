@@ -29,6 +29,7 @@ const { callStage } = require("../stages/httpStage");
 const { toMlReport, checkSandboxResponse } = require("../adapters/sandboxToMl");
 const { runPythonJson } = require("../stages/pythonStage");
 const { buildLlmInput } = require("../adapters/llmInput");
+const { computeVerdict } = require("./verdict");
 
 const signatureStage = {
   name: "signature",
@@ -194,6 +195,9 @@ function createLlmStage({ pythonPath, bridgePath, llmDir, timeoutMs, runFn = run
     appliesTo: ["file", "link"],
     async run(sample, ctx) {
       const { report, indicators } = buildLlmInput(sample, ctx.reports);
+      const results = ctx.results || [];
+      report.overall_verdict = computeVerdict({ status: "completed", results });
+      report.stage_statuses = Object.fromEntries(results.map(result => [result.stage, result.status]));
       const result = await runFn({
         pythonPath,
         scriptPath: bridgePath,

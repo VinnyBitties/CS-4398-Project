@@ -21,7 +21,7 @@ async function runPipeline(sampleId, stages = defaultStages) {
   // A retried job (server restarted mid-scan) starts its stages over.
   await store.deleteRunningResults(sample.id);
 
-  const ctx = { reports: {} };
+  const ctx = { reports: {}, results: [] };
   const resultIds = {};
   for (const stage of stages) {
     if (!stage.appliesTo.includes(sample.submission_type)) continue;
@@ -52,6 +52,7 @@ async function runPipeline(sampleId, stages = defaultStages) {
     // Outside the try: a database error here is not the stage's fault, and
     // should fail the job rather than be recorded as a stage failure.
     await store.finishResult(resultId, outcome);
+    ctx.results.push({ stage: stage.name, status: outcome.status, report: ctx.reports[stage.name] ?? null });
     if (outcome.status === "complete") resultIds[stage.name] = resultId;
   }
   try {

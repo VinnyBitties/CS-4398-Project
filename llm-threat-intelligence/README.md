@@ -3,7 +3,7 @@
 This directory provides two prototype functions for Sentinel:
 
 - Validate hash/IP/domain/URL indicators and check a small in-code demo intelligence map.
-- Build an evidence prompt and optionally ask Groq model `openai/gpt-oss-20b` for a plain-language explanation.
+- Build an evidence prompt and optionally ask an OpenAI or Groq model for a plain-language explanation.
 
 MITRE ATT&CK mapping, evidence citations, a production intelligence feed, and a versioned output schema are not implemented.
 
@@ -12,7 +12,7 @@ MITRE ATT&CK mapping, evidence citations, a production intelligence feed, and a 
 | File | Purpose |
 | --- | --- |
 | `threat_intel.py` | Indicator validation and demonstration-only lookup |
-| `llm_analyzer.py` | JSON report loading, evidence prompt, optional Groq explanation |
+| `llm_analyzer.py` | JSON report loading, evidence prompt, and optional provider explanation |
 | `sample_report.json` | Inert sample input for local prompt/demo lookup |
 | `STATUS.md` | Current capability and gaps |
 
@@ -35,10 +35,12 @@ PYTHON_PATH=../.venv-llm/bin/python
 LLM_DIR=../llm-threat-intelligence
 LLM_BRIDGE_PATH=./scripts/llm_bridge.py
 LLM_TIMEOUT_MS=30000
-# GROQ_API_KEY=...  # optional; never commit
+# OPENAI_API_KEY=...
+# OPENAI_API_KEY_FILE=...  # Path to a file containing just the key; takes priority over OPENAI_API_KEY
+# GROQ_API_KEY=...
 ```
 
-Without `GROQ_API_KEY`, the bridge returns demo intelligence and the prompt with `explanation_status: "skipped"`. With a key, it calls Groq. Provider failure returns `explanation_status: "error"` without discarding the prompt/intelligence. A component without the generator reports `not_generated`; a successful call reports `generated`.
+The bridge uses OpenAI `gpt-6-luna` when an OpenAI key is configured and Groq `openai/gpt-oss-20b` when only `GROQ_API_KEY` is configured. The OpenAI request sets `store=false`. Provider requests include the backend verdict and recorded observations from completed checks, such as signature results, YARA findings, publisher verification, model scores, and sandbox counts. Original files, filenames, feed identifiers such as hashes and URLs, raw strings, and command lines stay local. The report uses a local summary for missing keys, provider failures, or explanations that discuss incomplete checks. `explanation_status` reports `generated`, `skipped`, `error`, or `not_generated`.
 
 ## Demo lookup behavior
 
@@ -46,7 +48,7 @@ Without `GROQ_API_KEY`, the bridge returns demo intelligence and the prompt with
 
 ## Security and privacy
 
-- Never commit `GROQ_API_KEY`.
+- Keep provider keys in the backend's local `.env` or environment.
 - Reports can contain sensitive URLs, telemetry, paths, commands, hashes, and indicators.
 - Approve provider retention/training terms before external transmission.
 - Treat extracted strings and model output as untrusted text; prompt injection remains a risk.

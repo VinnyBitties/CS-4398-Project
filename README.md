@@ -102,7 +102,7 @@ python -m pip install -r backend/scripts/requirements-content.txt
 
 ### LLM explanation
 
-Set `LLM_DIR=../llm-threat-intelligence` to enable the local bridge. Without `GROQ_API_KEY`, the stage still returns demo threat intelligence and the evidence prompt with `explanation_status: "skipped"`. With a key, the component calls Groq model `openai/gpt-oss-20b`; provider errors are recorded as an optional explanation error rather than failing the whole stage.
+Set `LLM_DIR=../llm-threat-intelligence` in `backend/.env` to enable the risk outlook. Install the root Python requirements, add `OPENAI_API_KEY` to `backend/.env`, and restart the backend to generate explanations for new scans using `gpt-6-luna`. The backend uses Groq `openai/gpt-oss-20b` when only `GROQ_API_KEY` is configured. Provider requests include the verdict and summarized observations from completed checks. The report displays a local summary when the key is missing or the provider explanation cannot be used. [OpenAI API keys](https://platform.openai.com/api-keys) · [Groq API keys](https://console.groq.com/keys)
 
 ### Dynamic service
 

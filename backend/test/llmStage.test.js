@@ -151,16 +151,21 @@ test("bridge: returns threat intel per indicator and the prompt", async () => {
   assert.equal(out.explanation_status, "not_generated");
 });
 
-// The child process inherits process.env, so set or clear the key around the call.
-async function withGroqKey(value, fn) {
-  const saved = process.env.GROQ_API_KEY;
-  if (value === undefined) delete process.env.GROQ_API_KEY;
-  else process.env.GROQ_API_KEY = value;
+// Keep subprocess tests isolated from credentials configured on the host.
+async function withProviderKeys({ groq, openai, openaiFile }, fn) {
+  const entries = [["GROQ_API_KEY", groq], ["OPENAI_API_KEY", openai], ["OPENAI_API_KEY_FILE", openaiFile]];
+  const saved = entries.map(([key]) => [key, process.env[key]]);
+  function setKeys(keys) {
+    for (const [key, value] of keys) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+  setKeys(entries);
   try {
     return await fn();
   } finally {
-    if (saved === undefined) delete process.env.GROQ_API_KEY;
-    else process.env.GROQ_API_KEY = saved;
+    setKeys(saved);
   }
 }
 
@@ -174,14 +179,14 @@ function runExplaining(filename) {
 }
 
 test("bridge: with GROQ_API_KEY set, the explanation is returned", async () => {
-  const out = await withGroqKey("test-key", () => runExplaining("a.exe"));
+  const out = await withProviderKeys({ groq: "test-key" }, () => runExplaining("a.exe"));
   assert.equal(out.explanation, "Explained a.exe");
   assert.equal(out.explanation_status, "generated");
   assert.match(out.prompt, /a\.exe/);
 });
 
 test("bridge: without GROQ_API_KEY the explanation is skipped, not a failure", async () => {
-  const out = await withGroqKey(undefined, () => runExplaining("a.exe"));
+  const out = await withProviderKeys({}, () => runExplaining("a.exe"));
   assert.equal(out.explanation, null);
   assert.equal(out.explanation_status, "skipped");
   assert.match(out.explanation_error, /GROQ_API_KEY/);
@@ -189,7 +194,7 @@ test("bridge: without GROQ_API_KEY the explanation is skipped, not a failure", a
 });
 
 test("bridge: an LLM call that raises is recorded, and the rest is still returned", async () => {
-  const out = await withGroqKey("test-key", () => runExplaining("boom.exe"));
+  const out = await withProviderKeys({ groq: "test-key" }, () => runExplaining("boom.exe"));
   assert.equal(out.explanation, null);
   assert.equal(out.explanation_status, "error");
   assert.match(out.explanation_error, /RuntimeError: rate limited/);
@@ -276,13 +281,8 @@ test("pipeline: a broken llm component fails only the llm stage", async () => {
 
 // ---- the real component ---------------------------------------------------
 
-// llm_analyzer.py imports the `groq` package at module load, so the real
-// component can't even be imported without it. Skip (like the other
-// optional-dependency tests) instead of failing when it isn't installed.
 function realComponentSkip() {
-  if (!fs.existsSync(path.join(realLlmDir, "llm_analyzer.py"))) return "llm-threat-intelligence/ not present";
-  const probe = require("node:child_process").spawnSync(python, ["-c", "import groq"]);
-  return probe.status === 0 ? false : "groq Python package not installed";
+  return fs.existsSync(path.join(realLlmDir, "llm_analyzer.py")) ? false : "llm-threat-intelligence/ not present";
 }
 
 test(
@@ -293,8 +293,7 @@ test(
       { submission_type: "file", sha256: "ab".repeat(32), original_filename: "a.exe" },
       { static_analysis: { schema_version: "1.2.0" }, sandbox: sandboxReport(), behavioral_ml: { risk_level: "high" } }
     );
-    // No key, so this never calls Groq from the test suite.
-    const out = await withGroqKey(undefined, () =>
+    const out = await withProviderKeys({}, () =>
       runPythonJson({ pythonPath: python, scriptPath: bridgePath, args: [realLlmDir], input: { report, indicators } })
     );
     assert.equal(out.threat_intel.length, indicators.length);
@@ -303,9 +302,131 @@ test(
     for (const t of out.threat_intel) {
       assert.ok(["suspicious", "not_found", "invalid", "unsupported"].includes(t.status), t.status);
     }
-    assert.match(out.prompt, /a\.exe/);
-    assert.match(out.prompt, /c2\.example\.com/);
-    assert.match(out.prompt, /risk_level/);
+    const evidence = JSON.parse(out.prompt);
+    assert.equal(evidence.sandbox.counts.dns_queries, 2);
+    assert.equal(evidence.behavioral_ml.risk_level, "high");
+    assert.doesNotMatch(out.prompt, /a\.exe|c2\.example\.com|192\.168\.1\.10/);
+    assert.match(out.risk_summary, /Overall verdict is Unknown/);
     assert.equal(out.explanation_status, "skipped");
   }
 );
+
+test("real Groq integration sends bounded evidence and explains the pipeline verdict", { skip: realComponentSkip() }, async () => {
+  const provider = path.join(tmp, "mock-groq");
+  fs.mkdirSync(provider);
+  for (const file of ["llm_analyzer.py", "threat_intel.py"]) fs.copyFileSync(path.join(realLlmDir, file), path.join(provider, file));
+  fs.writeFileSync(path.join(provider, "groq.py"), String.raw`
+import json
+from types import SimpleNamespace
+class APIConnectionError(Exception): pass
+class APIStatusError(Exception): pass
+class AuthenticationError(APIStatusError): pass
+class RateLimitError(APIStatusError): pass
+class Groq:
+    def __init__(self, api_key, timeout, max_retries):
+        assert api_key == 'test-key' and timeout == 15 and max_retries == 0
+        self.chat = SimpleNamespace(completions=self)
+    def __enter__(self): return self
+    def __exit__(self, *exc): pass
+    def create(self, **request):
+        assert request['model'] == 'openai/gpt-oss-20b'
+        assert request['response_format']['json_schema']['strict']
+        assert request['messages'][0]['role'] == 'system'
+        data = request['messages'][1]['content']
+        assert 'a.exe' not in data and 'private-command' not in data and 'private.example' not in data
+        report = json.loads(data)
+        assert report['verdict'] == 'clean'
+        assert report['signature']['matched'] is False and report['yara']['match_count'] == 0
+        assert report['static_ml']['advisory_only'] and report['static_ml']['score'] == 0.89
+        assert not {'stage_statuses', 'sandbox', 'content_analysis', 'behavioral_ml'}.intersection(report)
+        output = {'explanation': 'The rule scan found no matches.', 'limitations': 'The static model score is advisory.'}
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(output)))])
+`);
+  const completeStage = (name, report) => ({ name, appliesTo: ["file"], run: async () => ({ report }) });
+  const sampleId = await newFileSample();
+  await withProviderKeys({ groq: "test-key" }, () => runPipeline(sampleId, [
+    signatureStage,
+    completeStage("file_type", { format: "pe" }),
+    completeStage("static_analysis", { yara: { status: "completed", matches: [] }, strings: { sample: ["private-command", "private.example"] } }),
+    completeStage("static_ml", { status: "scored", malicious: true, risk_score: .89, threshold: .5 }),
+    { name: "sandbox", appliesTo: ["file"], run: async () => { throw new Error("Sandbox down"); } },
+    llmStage(provider),
+  ]));
+  const { llm } = await resultsByStage(sampleId);
+  assert.equal(llm.status, "complete");
+  assert.equal(llm.report.explanation_status, "generated", llm.report.explanation_error);
+  assert.equal(llm.report.explanation_provider, "groq");
+  assert.match(llm.report.explanation, /^Overall verdict is Clean\..*static model score is advisory/s);
+  assert.match(llm.report.risk_summary, /advisory/);
+  assert.doesNotMatch(llm.report.risk_summary, /sandbox|not run|failed|unavailable/i);
+});
+
+test("OpenAI takes priority and sends a stateless, structured request with bounded evidence", { skip: realComponentSkip() }, async () => {
+  const component = path.join(tmp, "mock-openai");
+  fs.mkdirSync(component);
+  for (const file of ["llm_analyzer.py", "threat_intel.py"]) fs.copyFileSync(path.join(realLlmDir, file), path.join(component, file));
+  fs.writeFileSync(path.join(component, "groq.py"), "raise AssertionError('Groq should not be called')\n");
+  fs.writeFileSync(path.join(component, "openai.py"), String.raw`
+import json
+from types import SimpleNamespace
+class APIConnectionError(Exception): pass
+class APIStatusError(Exception): pass
+class AuthenticationError(APIStatusError): pass
+class RateLimitError(APIStatusError):
+    code = 'insufficient_quota'
+class OpenAI:
+    def __init__(self, api_key, timeout, max_retries):
+        assert api_key in ('openai-test-key', 'quota-test-key', 'incomplete-stage-test-key') and timeout == 15 and max_retries == 0
+        self.api_key = api_key
+        self.responses = self
+    def __enter__(self): return self
+    def __exit__(self, *exc): pass
+    def create(self, **request):
+        assert request['model'] == 'gpt-6-luna' and request['store'] is False
+        assert request['text']['format']['strict'] and request['text']['format']['type'] == 'json_schema'
+        assert request['input'][0]['role'] == 'developer'
+        data = request['input'][1]['content']
+        assert 'receipt.pdf' not in data and 'private.example' not in data
+        report = json.loads(data)
+        assert report['verdict'] == 'suspicious'
+        assert report['signature']['matched'] is False
+        assert not {'stage_statuses', 'sandbox', 'content_analysis', 'behavioral_ml'}.intersection(report)
+        if self.api_key == 'quota-test-key':
+            raise RateLimitError('secret diagnostic: quota-test-key')
+        limitations = 'Content analysis wasn’t performed.' if self.api_key == 'incomplete-stage-test-key' else ''
+        output = {'explanation': 'The file warrants review.', 'limitations': limitations}
+        return SimpleNamespace(status='completed', output_text=json.dumps(output))
+`);
+  function runBridge(keys) {
+    return withProviderKeys({ ...keys, groq: "test-key" }, () => runPythonJson({
+      pythonPath: python,
+      scriptPath: bridgePath,
+      args: [component],
+      input: { report: {
+        filename: "receipt.pdf", url: "https://private.example", overall_verdict: { level: "suspicious" },
+        signature: { matched: false },
+        stage_statuses: { sandbox: "failed", content_analysis: "not_run", behavioral_ml: "complete" },
+        content_analysis: { risk_level: "high", findings: [{ id: "stale_finding" }] },
+        ml_analysis: { behavioral: { status: "unavailable", reason: "pdf_not_supported" } },
+      } },
+    }));
+  }
+  const openaiFile = path.join(component, "test-key");
+  fs.writeFileSync(openaiFile, "openai-test-key\n");
+  const generated = await runBridge({ openaiFile, openai: "unused-test-key" });
+  assert.equal(generated.explanation_status, "generated", generated.explanation_error);
+  assert.equal(generated.explanation_provider, "openai");
+  assert.match(generated.explanation, /^Overall verdict is Suspicious\..*file warrants review/s);
+
+  const unavailable = await runBridge({ openai: "quota-test-key" });
+  assert.equal(unavailable.explanation_status, "error");
+  assert.match(unavailable.explanation_error, /check the project's API billing/i);
+  assert.doesNotMatch(unavailable.explanation_error, /quota-test-key/);
+  assert.equal(unavailable.risk_summary, "Overall verdict is Suspicious.");
+
+  const stageCommentary = await runBridge({ openai: "incomplete-stage-test-key" });
+  assert.equal(stageCommentary.explanation_status, "error");
+  assert.equal(stageCommentary.explanation, null);
+  assert.doesNotMatch(stageCommentary.explanation_error, /content analysis|performed/i);
+  assert.equal(stageCommentary.risk_summary, "Overall verdict is Suspicious.");
+});

@@ -119,3 +119,5 @@
   }
   return { STAGES, ACTIVITY, active, name, view };
 });
+      riskSummary: typeof llmReport.risk_summary === "string" && llmReport.risk_summary.trim() ? llmReport.risk_summary.trim() : null,
+      provider: ["openai", "groq"].includes(llmReport.explanation_provider) ? llmReport.explanation_provider : null,
