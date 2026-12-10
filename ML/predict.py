@@ -18,6 +18,9 @@ from model_utils import reports_to_matrix
 from report_parser import analyze_report, load_report
 
 
+LOCAL_MODELS = Path(__file__).resolve().parent / "models" / "local-behavioral"
+
+
 def build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Analyze JSON reports from an Azure sandboxed environment for malicious traffic signals."
@@ -37,39 +40,78 @@ def build_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--threshold",
         type=float,
-        default=DEFAULT_MALICIOUS_THRESHOLD,
-        help="Risk threshold used to label a report as malicious.",
+        help=f"Override the saved classifier threshold (default: {DEFAULT_MALICIOUS_THRESHOLD} without a matching record).",
     )
     parser.add_argument("--classifier-model", help="Random Forest .joblib model to use for classification.")
     parser.add_argument("--anomaly-model", help="Isolation Forest .joblib model to use for novelty detection.")
     return parser
 
 
+def read_threshold_record(classifier_path: Path) -> dict[str, Any]:
+    path = classifier_path.with_name("threshold.json")
+    if not path.is_file():
+        return {}
+    record = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(record, dict):
+        raise ValueError(f"Expected a JSON object in {path}.")
+    return record
+
+
+def configured_threshold(override: float | None, record: dict[str, Any], classifier: Any) -> float:
+    if override is not None:
+        return override
+    version = getattr(classifier, "sentinel_artifact_version_", None)
+    if version is None or record.get("classifier_version") != version:
+        return DEFAULT_MALICIOUS_THRESHOLD
+    threshold = record.get("threshold")
+    if type(threshold) not in (int, float) or not 0 <= threshold <= 1:
+        raise ValueError("Saved classifier threshold must be a number between 0 and 1.")
+    return float(threshold)
+
+
 def main() -> None:
     parser = build_argument_parser()
     args = parser.parse_args()
-
-    classifier = load_model(args.classifier_model) if args.classifier_model else None
-    anomaly_detector = load_model(args.anomaly_model) if args.anomaly_model else None
+    use_local_models = (
+        args.serve and not args.classifier_model and not args.anomaly_model
+        and (LOCAL_MODELS / "threshold.json").is_file()
+    )
+    classifier_path = LOCAL_MODELS / "random_forest.joblib" if use_local_models else args.classifier_model
+    anomaly_path = LOCAL_MODELS / "isolation_forest.joblib" if use_local_models else args.anomaly_model
+    try:
+        record = {}
+        if classifier_path and (use_local_models or args.threshold is None):
+            record = read_threshold_record(Path(classifier_path))
+        required_version = record.get("classifier_version") if use_local_models else None
+        if use_local_models and (not isinstance(required_version, str) or not required_version):
+            raise ValueError("The local behavioral threshold record must identify its classifier.")
+        classifier = load_model(classifier_path, expected_version=required_version) if classifier_path else None
+        anomaly_detector = load_model(anomaly_path) if anomaly_path else None
+        threshold = configured_threshold(args.threshold, record, classifier)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
     if args.serve:
-        run_server(args.host, args.port, threshold=args.threshold, classifier=classifier, anomaly_detector=anomaly_detector)
+        run_server(args.host, args.port, threshold=threshold, classifier=classifier, anomaly_detector=anomaly_detector)
         return
 
     report = load_input_report(args.file)
     output = predict_report(
         report,
-        threshold=args.threshold,
+        threshold=threshold,
         classifier=classifier,
         anomaly_detector=anomaly_detector,
     )
     print(json.dumps(output, indent=2))
 
 
-def load_model(path: str | Path) -> Any:
+def load_model(path: str | Path, *, expected_version: str | None = None) -> Any:
     """Identify the exact trusted artifact loaded, including older estimators."""
     data = Path(path).read_bytes()
+    version = "sha256:" + hashlib.sha256(data).hexdigest()
+    if expected_version is not None and version != expected_version:
+        raise ValueError("The local classifier differs from the model identified in threshold.json.")
     model = joblib.load(io.BytesIO(data))
-    model.sentinel_artifact_version_ = "sha256:" + hashlib.sha256(data).hexdigest()
+    model.sentinel_artifact_version_ = version
     model_info(model)  # Reject known incompatible schemas before serving.
     return model
 

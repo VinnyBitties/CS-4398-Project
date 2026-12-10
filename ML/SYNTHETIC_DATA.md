@@ -99,6 +99,8 @@ python ML/evaluate.py --data data/splits/test.json --model models/isolation_fore
 python ML/predict.py --serve --classifier-model models/random_forest.joblib --anomaly-model models/isolation_forest.joblib --threshold $mlThreshold
 ```
 
+For an existing local profile, `python ML/predict.py --serve` loads `random_forest.joblib` and `isolation_forest.joblib` from `ML/models/local-behavioral/` when that directory contains `threshold.json`. The record's `classifier_version` identifies the Random Forest artifact by its `sha256:` digest. Omit `--threshold` to use the saved value on every launch, or supply it to override the value for that process.
+
 The server defaults to `127.0.0.1:8000`. In a second terminal, verify startup
 and send one held-out report (not the surrounding `{report, label}` record):
 

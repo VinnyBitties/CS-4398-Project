@@ -102,6 +102,25 @@ class PredictionMetadataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'feature count'):
             model_info(legacy)
 
+    def test_cli_uses_saved_threshold_only_for_its_classifier(self):
+        with tempfile.TemporaryDirectory() as directory:
+            classifier_path = Path(directory) / 'rf.joblib'
+            joblib.dump(self.classifier, classifier_path)
+            version = model_info(load_model(classifier_path))['version']
+            saved_threshold = classifier_path.with_name('threshold.json')
+            command = [sys.executable, '-B', str(Path(__file__).with_name('predict.py')),
+                       '--classifier-model', str(classifier_path)]
+            cases = ((version, [], .242), (version, ['--threshold', '.7'], .7),
+                     ('sha256:other-model', [], .5))
+            for record_version, arguments, expected in cases:
+                with self.subTest(version=record_version, arguments=arguments):
+                    saved_threshold.write_text(json.dumps({
+                        'classifier_version': record_version, 'threshold': .242,
+                    }), encoding='utf-8')
+                    result = subprocess.run([*command, *arguments], input=json.dumps(self.report), text=True,
+                                            capture_output=True, check=True, timeout=30)
+                    self.assertEqual(json.loads(result.stdout)['threshold'], expected)
+
     def test_invalid_threshold_rejected_before_server_starts(self):
         for threshold in (-1, 2, float('nan')):
             with self.assertRaises(ValueError):
