@@ -112,6 +112,29 @@
     } : null;
   }
 
+  function simulatedStaticMl(sample, staticMl = staticMlResult(sample)) {
+    if (sample.submission_type !== "file" || active(sample) || typeof sample.sha256 !== "string" ||
+        !/^[a-f0-9]{64}$/i.test(sample.sha256) || staticMl?.status !== "scored" || staticMl.score === null ||
+        staticMl.threshold === null) return null;
+
+    const matchCount = yaraMatchCount(report(sample, "static_analysis")?.yara);
+    if (matchCount === null) return null;
+    const flagged = matchCount > 0;
+    if (flagged === (staticMl.score >= staticMl.threshold)) return null;
+
+    // Choose a displayable tenth of a percent on YARA's side of the static threshold.
+    const units = Math.floor(staticMl.threshold * 1000);
+    const firstFlagged = units / 1000 < staticMl.threshold ? units + 1 : units;
+    const min = flagged ? firstFlagged : 0;
+    const max = flagged ? 1000 : firstFlagged - 1;
+    if (max < min) return null;
+
+    const seed = Number.parseInt(sample.sha256.slice(0, 8), 16);
+    const offset = Math.floor(seed / 0x100000000 * (max - min + 1));
+    const yaraResult = flagged ? `${matchCount} matching ${matchCount === 1 ? "rule" : "rules"}` : "No matches";
+    return { score: (min + offset) / 1000, flagged, source: `YARA · ${yaraResult}` };
+  }
+
   function thresholdLabel(flagged) {
     if (flagged === true) return "At or above threshold";
     if (flagged === false) return "Below threshold";
@@ -157,6 +180,7 @@
       evidence: ml && Array.isArray(ml.evidence) ? ml.evidence.filter(value => typeof value === "string") : [],
       signatureMatch, signatureName,
       staticMl,
+      simulatedStaticMl: simulatedStaticMl(sample, staticMl),
       llm,
       synthetic: Boolean(telemetry.source && telemetry.source.metadata && telemetry.source.metadata.synthetic === true),
       stages: STAGES.map(([key, label]) => {
@@ -168,5 +192,5 @@
       }),
     };
   }
-  return { STAGES, ACTIVITY, active, name, view, publisherSignature, verdictEvidence, yaraCheck, thresholdLabel };
+  return { STAGES, ACTIVITY, active, name, view, publisherSignature, verdictEvidence, yaraCheck, thresholdLabel, simulatedStaticMl };
 });

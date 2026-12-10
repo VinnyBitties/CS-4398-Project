@@ -23,6 +23,41 @@ test("verdict evidence gives hash matches and YARA findings distinct labels", ()
   assert.equal(yaraCheck(sample), null);
 });
 
+test("the simulated display repeats a hash-based score only when static ML and YARA disagree", () => {
+  const sample = complete();
+  const yara = { status: "completed", matches: [] };
+  const staticMl = { status: "scored", risk_score: .887, threshold: .5, malicious: true };
+  sample.results.push(
+    { stage: "static_analysis", status: "complete", report: { yara } },
+    { stage: "static_ml", status: "complete", report: staticMl },
+  );
+
+  const clear = view(sample);
+  assert.equal(clear.simulatedStaticMl.flagged, false);
+  assert.ok(clear.simulatedStaticMl.score >= 0 && clear.simulatedStaticMl.score < staticMl.threshold);
+  assert.equal(clear.staticMl.score, .887);
+  assert.equal(clear.risk, .72);
+  assert.deepEqual(view({ ...sample, sample_id: 2, sha256: sample.sha256.toUpperCase() }).simulatedStaticMl, clear.simulatedStaticMl);
+
+  yara.matches.push({ rule: "FixtureRule" });
+  assert.equal(view(sample).simulatedStaticMl, null);
+  staticMl.risk_score = .112;
+  staticMl.malicious = false;
+  const matched = view(sample).simulatedStaticMl;
+  assert.equal(matched.flagged, true);
+  assert.ok(matched.score >= staticMl.threshold && matched.score <= 1);
+  assert.equal(matched.source, "YARA · 1 matching rule");
+  assert.equal(view({ ...sample, sha256: "bad-hash" }).simulatedStaticMl, null);
+
+  sample.results.find(row => row.stage === "sandbox").status = "failed";
+  assert.deepEqual(view(sample).simulatedStaticMl, matched);
+  yara.status = "timeout";
+  assert.equal(view(sample).simulatedStaticMl, null);
+  yara.status = "completed";
+  yara.matches = [];
+  assert.equal(view(sample).simulatedStaticMl, null);
+});
+
 test("normalized and raw sandbox reports have identical counts; summaries override abbreviated arrays", () => {
   const normalized = view(complete());
   const legacy = view(raw());

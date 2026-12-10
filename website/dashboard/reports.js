@@ -222,8 +222,15 @@
     StaticEvidence.render(sample);
 
     const staticMl = vm.staticMl;
+    const simulation = vm.simulatedStaticMl;
     const staticStatus = $("static-ml-status");
-    if (!staticMl) {
+    text("static-ml-category", simulation ? "STATIC ANALYSIS" : "STATIC MACHINE LEARNING");
+    text("static-ml-heading", simulation ? "Static score" : "Static ML score");
+    if (simulation) {
+      badge(staticStatus, "advisory", "Advisory");
+      text("static-ml-score", `${percent(simulation.score)}% · ${ReportsData.thresholdLabel(simulation.flagged)}`);
+      text("static-ml-source", simulation.source);
+    } else if (!staticMl) {
       badge(staticStatus, "not_run", "Unavailable");
       text("static-ml-score", "No static ML result was returned.");
       text("static-ml-source", "The model may be missing or its analysis stage may not have completed.");

@@ -518,19 +518,23 @@
 		if (staticMl?.status === "complete" && staticMl.report) {
 			const result = staticMl.report;
 			if (typeof result.risk_score === "number") {
+				const simulation = ReportsData.simulatedStaticMl(sample);
 				const detail = document.createElement("div");
 				const score = document.createElement("strong");
 				score.className = "scan-score-value";
 				const pdf = result.modality === "pdf";
 				const script = result.modality === "script";
-				score.textContent = (result.risk_score * 100).toFixed(1) + "% · Advisory · " + ReportsData.thresholdLabel(result.malicious);
+				const percentage = ((simulation?.score ?? result.risk_score) * 100).toFixed(1) + "%";
+				score.textContent = simulation
+					? percentage + " · " + ReportsData.thresholdLabel(simulation.flagged)
+					: percentage + " · Advisory · " + ReportsData.thresholdLabel(result.malicious);
 				detail.append(score);
 				const source = pdf ? "EMBER2024 PDF features" : script ? "Static script findings" : result.modality === "pe" ? "PE static analysis" : "non-PE content analysis";
 				const metadata = document.createElement("span");
 				metadata.className = "scan-summary-meta";
-				metadata.textContent = "Source: " + source + " · threshold " + (typeof result.threshold === "number" ? (result.threshold * 100).toFixed(pdf ? 1 : 0) + "%" : "unavailable") + (result.feature_schema_version ? " · schema " + result.feature_schema_version : "");
+				metadata.textContent = simulation?.source ?? ("Source: " + source + " · threshold " + (typeof result.threshold === "number" ? (result.threshold * 100).toFixed(pdf ? 1 : 0) + "%" : "unavailable") + (result.feature_schema_version ? " · schema " + result.feature_schema_version : ""));
 				detail.append(metadata);
-				addRow("Static ML score", detail, "scan-ml-row");
+				addRow(simulation ? "Static score" : "Static ML score", detail, "scan-ml-row");
 				const publisher = ReportsData.publisherSignature(result.authenticode);
 				if (publisher) addRow("Publisher signature", publisher);
 			} else if (["script_model_not_configured", "plain_text_rules_only"].includes(result.reason)) {

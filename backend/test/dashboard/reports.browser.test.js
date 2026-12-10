@@ -100,7 +100,7 @@ test("a malicious signature verdict stays distinct from an advisory behavioral s
   assert.match(await page.locator("#static-ml-source").innerText(), /static model for this script type is unavailable/);
 });
 
-test("a PE model alert shows its advisory score and the verified publisher separately", async t => {
+test("Home and Reports show the YARA-adjusted static score when a PE score conflicts", async t => {
   const sample = complete();
   sample.signature_match = false;
   sample.results.find(row => row.stage === "signature").report = { matched: false };
@@ -118,9 +118,33 @@ test("a PE model alert shows its advisory score and the verified publisher separ
   await page.waitForSelector("#overall-verdict:not([hidden])");
   assert.equal(await page.locator("#verdict-level").innerText(), "Clean");
   assert.equal(await page.locator("#static-ml-status").innerText(), "Advisory");
-  assert.match(await page.locator("#static-ml-score").innerText(), /63\.7% PE model score.*At or above threshold/);
+  assert.equal(await page.locator("#static-ml-heading").innerText(), "Static score");
+  const adjustedScore = await page.locator("#static-ml-score").innerText();
+  assert.match(adjustedScore, /^\d+(?:\.\d+)?% · Below threshold$/);
+  assert.doesNotMatch(adjustedScore, /63\.7%/);
+  assert.equal(await page.locator("#static-ml-source").innerText(), "YARA · No matches");
   assert.match(await page.locator("#static-ml-signature").innerText(), /Verified.*Microsoft Corporation/);
   assert.match(await page.locator("#yara-check").innerText(), /YARA.*No matches/);
+
+  sample.results.at(-1).report.risk_score = .231;
+  sample.results.at(-1).report.malicious = false;
+  await page.reload();
+  await page.waitForSelector("#overall-verdict:not([hidden])");
+  assert.equal(await page.locator("#static-ml-status").innerText(), "Advisory");
+  assert.equal(await page.locator("#static-ml-heading").innerText(), "Static ML score");
+  assert.match(await page.locator("#static-ml-score").innerText(), /23\.1% PE model score.*Below threshold/);
+  assert.equal(await page.locator("#verdict-level").innerText(), "Clean");
+
+  sample.results.at(-1).report.risk_score = .6365687518;
+  sample.results.at(-1).report.malicious = true;
+  await page.goto(origin + "/dashboard/home.html");
+  await page.locator('input[type="file"]').setInputFiles({ name: "synthetic.exe", mimeType: "application/octet-stream", buffer: Buffer.from("synthetic browser fixture") });
+  await page.evaluate(() => sendOff());
+  const row = page.locator(".scan-ml-row");
+  await row.waitFor();
+  assert.equal(await row.locator("dt").innerText(), "Static score");
+  assert.equal(await row.locator(".scan-summary-meta").innerText(), "YARA · No matches");
+  assert.equal(Number((await row.locator(".scan-score-value").innerText()).split("%")[0]), Number(adjustedScore.split("%")[0]));
 });
 
 test("connection failure pauses polling, Retry resumes, and terminal scan stops polling", async t => {
