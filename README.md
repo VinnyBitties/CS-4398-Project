@@ -66,7 +66,7 @@ With the Python runtime, Node.js 22 LTS, and npm installed, start the project fr
 python3 start_project.py
 ```
 
-On Windows, run `py start_project.py`. The launcher installs backend npm dependencies if needed, starts the API and dashboard, and opens the dashboard in your browser. Press Ctrl+C in the terminal to stop it. You can also start the backend manually using the same settings:
+On Windows, run `py start_project.py`. The launcher installs backend npm dependencies if needed, starts the API and dashboard, and opens the dashboard in your browser. When sandboxing is enabled and `BEHAVIORAL_ML_URL` points to a local HTTP endpoint, it also starts the behavioral ML service if needed. Press Ctrl+C to stop the services started by the launcher. For a backend-only start, use the same settings and run the following commands.
 
 ```bash
 cd backend
