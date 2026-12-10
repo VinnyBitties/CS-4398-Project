@@ -1,4 +1,6 @@
 joblib
 numpy
-scikit-learn
+# Pinned: the bundled ML/models/*.joblib were saved with 1.9.1 and fail to
+# load with other versions. Retrain the models before changing this.
+scikit-learn==1.9.1
 groq

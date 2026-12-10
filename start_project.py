@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import ExitStack
+import hashlib
 import json
 import os
 import shutil
@@ -53,13 +54,19 @@ def prepare_ml_python() -> Path:
         [str(python), "-c", "import joblib, numpy, sklearn"], cwd=ROOT,
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
-    if imports.returncode:
-        print("Installing behavioral ML dependencies...", flush=True)
+    # Reinstall whenever requirements.txt changes (e.g. a pinned version after
+    # a git pull), not only when a package is missing.
+    wanted = hashlib.sha256(ML_REQUIREMENTS.read_bytes()).hexdigest()
+    stamp = ML_VENV / ".requirements-sha256"
+    current = stamp.read_text().strip() if stamp.is_file() else ""
+    if imports.returncode or current != wanted:
+        print("Installing ML dependencies...", flush=True)
         result = subprocess.run(
             [str(python), "-m", "pip", "install", "-r", str(ML_REQUIREMENTS)], cwd=ROOT
         )
         if result.returncode:
-            raise RuntimeError("Could not install behavioral ML dependencies.")
+            raise RuntimeError("Could not install ML dependencies.")
+        stamp.write_text(wanted + "\n")
     return python
 
 
