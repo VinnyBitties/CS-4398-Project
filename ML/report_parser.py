@@ -33,11 +33,21 @@ def load_report(source: str | Path | dict[str, Any]) -> dict[str, Any]:
     if isinstance(source, dict):
         return source
 
+    text = str(source)
+    # Raw JSON (e.g. piped on stdin) is parsed directly. Checking it as a path
+    # first fails with "File name too long" on long reports.
+    if isinstance(source, str) and text.lstrip().startswith(("{", "[")):
+        return json.loads(text)
+
     path = Path(source)
-    if path.exists():
+    try:
+        is_file = path.is_file()
+    except OSError:
+        is_file = False
+    if is_file:
         return json.loads(path.read_text(encoding="utf-8"))
 
-    return json.loads(str(source))
+    return json.loads(text)
 
 
 def analyze_report(report: dict[str, Any], threshold: float = DEFAULT_MALICIOUS_THRESHOLD) -> ReportAnalysis:

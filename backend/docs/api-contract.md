@@ -62,7 +62,8 @@ backend each time the sample is read (`src/pipeline/verdict.js`):
     { "stage": "content_analysis", "level": "suspicious", "summary": "high-severity findings: Downloads and runs code" }
   ],
   "checked": ["signature", "file_type", "content_analysis"],
-  "unavailable": []
+  "unavailable": [],
+  "advisory": []
 }
 ```
 
@@ -77,7 +78,9 @@ The worst level wins. `reasons[]` is worst first; show `reasons[0].summary`
 next to the level and the rest on demand. For `unknown`, `reasons` holds one
 entry with `stage: null` explaining why. `checked[]` lists stages that
 completed and were considered; `unavailable[]` lists stages that failed (so
-the dashboard can say e.g. "sandbox unavailable"). The `llm` stage is
+the dashboard can say e.g. "sandbox unavailable"); `advisory[]` lists stages
+whose scores are shown for review but ignored (`behavioral_ml` when
+`BEHAVIORAL_ML_ADVISORY=true`). The `llm` stage is
 explanation, not evidence, and is never counted. There is no numeric score:
 no stage produces a calibrated one yet except `behavioral_ml`, whose
 `risk_score` appears in its reason text.

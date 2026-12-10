@@ -108,6 +108,12 @@ test("advisory behavioral scores never set a scan verdict", () => {
   assert.equal(computeVerdict(done(advisory)).level, "unknown");
   assert.equal(computeVerdict(done(ok("content_analysis", { risk_level: "none" }), advisory)).level, "clean");
   assert.equal(computeVerdict(done(ok("signature", { matched: true }), advisory)).level, "malicious");
+  const v = computeVerdict(done(ok("content_analysis", { risk_level: "none" }), advisory));
+  assert.deepEqual(v.checked, ["content_analysis"]);
+  assert.deepEqual(v.advisory, ["behavioral_ml"]);
+  const only = computeVerdict(done(advisory));
+  assert.deepEqual(only.checked, []);
+  assert.match(only.reasons[0].summary, /advisory/i);
 });
 
 test("the worst signal wins and reasons are sorted worst first", () => {

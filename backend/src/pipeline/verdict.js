@@ -20,8 +20,10 @@
  *               (e.g. a PE scanned with only the mock analyzer).
  *
  * The worst level any stage reports wins. A stage that failed or didn't run
- * is listed in `unavailable` and otherwise ignored. The LLM stage produces
- * explanation, not a verdict, so it isn't counted.
+ * is listed in `unavailable` and otherwise ignored. A behavioral ML score
+ * marked `advisory_only` is shown for review but ignored: it is listed in
+ * `advisory`, not `checked`. The LLM stage produces explanation, not a
+ * verdict, so it isn't counted.
  *
  * Returns null while the scan is still queued or running.
  */
@@ -148,6 +150,7 @@ function computeVerdict(view) {
   const reasons = [];
   const checked = [];
   const unavailable = [];
+  const advisory = [];
   let cleared = false;
   const results = view.results || [];
   const detectedType = results.findLast(result => result.stage === "file_type" && result.status === "complete");
@@ -159,6 +162,10 @@ function computeVerdict(view) {
       (result.report?.status === "unavailable" || detectedType?.report?.format === "pdf");
     if (result.status !== "complete" || unavailableBehavioralScore) {
       unavailable.push(result.stage);
+      continue;
+    }
+    if (result.report?.advisory_only === true) {
+      advisory.push(result.stage);
       continue;
     }
     const outcome = assess(result.report);
@@ -176,11 +183,13 @@ function computeVerdict(view) {
       level: "unknown",
       summary: checked.length
         ? "Nothing was flagged, but no stage that can confirm a file is clean ran"
-        : "No analysis stage completed",
+        : advisory.length
+          ? "Only advisory scores completed; they are shown for review but do not set the verdict"
+          : "No analysis stage completed",
     });
   }
 
-  return { level, reasons, checked, unavailable };
+  return { level, reasons, checked, unavailable, advisory };
 }
 
 module.exports = { computeVerdict, LEVELS };

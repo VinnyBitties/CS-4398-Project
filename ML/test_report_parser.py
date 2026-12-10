@@ -5,7 +5,7 @@ import unittest
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 from pathlib import Path
-from report_parser import extract_features, analyze_report
+from report_parser import extract_features, analyze_report, load_report
 from predict import create_server, predict_report
 
 # Verifies report parsing, feature extraction, validation, and input immutability.
@@ -239,3 +239,17 @@ class SandboxTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class LoadReportTests(unittest.TestCase):
+    def test_long_raw_json_is_parsed_not_treated_as_a_path(self):
+        report = {"job_id": "x" * 400, "telemetry": {"processes": []}}
+        self.assertEqual(load_report(json.dumps(report)), report)
+
+    def test_path_still_loads(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "report.json"
+            path.write_text(json.dumps({"job_id": "a"}), encoding="utf-8")
+            self.assertEqual(load_report(path), {"job_id": "a"})
+            self.assertEqual(load_report(str(path)), {"job_id": "a"})
