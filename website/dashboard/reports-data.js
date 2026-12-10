@@ -46,7 +46,8 @@
       (events && Array.isArray(events.remote_threads) && events.remote_threads.length > 0);
     const usable = Boolean(source && !error && anyActivity);
     let message = "Event totals from the sandbox report. Event lists may be abbreviated.";
-    if (!source) message = "Unavailable — the sandbox has not returned a successful report.";
+    if (source?.status === "skipped") message = "Not run — the Windows sandbox can't run this file type.";
+    else if (!source) message = "Unavailable — the sandbox has not returned a successful report.";
     else if (error) message = "Unavailable — sandbox execution or telemetry collection failed.";
     else if (!anyActivity) message = "Unavailable — no observed activity; this run is inconclusive.";
     else if (!source.collection?.sample_process_guid) message = "Sandbox event totals may include background activity.";
@@ -158,6 +159,8 @@
     const pdf = detectedFormat === "pdf";
     const unvalidatedPdf = mlReport && (mlReport.reason === "pdf_behavioral_model_unvalidated" ||
       pdf);
+    const notRunnable = mlReport?.reason === "not_runnable_in_windows_sandbox" ||
+      report(sample, "sandbox")?.status === "skipped";
     const ml = invalidTelemetry || unvalidatedPdf || mlReport?.status === "unavailable" ? null : mlReport;
     const risk = ml && probability(ml.risk_score) ? ml.risk_score : null;
     const signature = report(sample, "signature");
@@ -174,7 +177,8 @@
     } : null;
     return {
       name: name(sample), active: active(sample), telemetry, risk,
-      behavioralUnavailableReason: unvalidatedPdf ? "PDF behavioral scoring needs a validated model." : null,
+      behavioralUnavailableReason: unvalidatedPdf ? "PDF behavioral scoring needs a validated model." :
+        notRunnable ? "Not run — the Windows sandbox can't run this file type. See Static findings." : null,
       behavioralAdvisory: ml?.advisory_only === true,
       behavioralFlagged: risk !== null && typeof ml.malicious === "boolean" ? ml.malicious : null,
       level: risk !== null && typeof ml.risk_level === "string" ? ml.risk_level : "Unavailable",
@@ -191,7 +195,8 @@
       synthetic: Boolean(telemetry.source && telemetry.source.metadata && telemetry.source.metadata.synthetic === true),
       stages: STAGES.map(([key, label]) => {
         const result = stage(sample, key);
-        const status = key === "behavioral_ml" && unvalidatedPdf ? "unavailable" :
+        const status = (key === "behavioral_ml" && unvalidatedPdf) ||
+          (notRunnable && (key === "sandbox" || key === "behavioral_ml")) ? "unavailable" :
           result && ["running", "complete", "failed"].includes(result.status) ? result.status : active(sample) ? "pending" : "not_run";
         return { key, label, status, error: status === "failed" ?
           (result.error && typeof result.error.message === "string" ? result.error.message : "This stage failed.") : null };

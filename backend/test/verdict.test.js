@@ -116,6 +116,18 @@ test("advisory behavioral scores never set a scan verdict", () => {
   assert.match(only.reasons[0].summary, /advisory/i);
 });
 
+test("a sandbox skipped for an unrunnable file type is unavailable, not checked", () => {
+  const v = computeVerdict(done(
+    ok("file_type", { format: "shell", category: "script" }),
+    ok("content_analysis", { risk_level: "high", findings: [{ id: "x", severity: "high", description: "Downloads and runs code" }] }),
+    ok("sandbox", { status: "skipped", reason: "not_runnable_in_windows_sandbox", format: "shell" }),
+    ok("behavioral_ml", { status: "unavailable", reason: "not_runnable_in_windows_sandbox" })
+  ));
+  assert.equal(v.level, "suspicious");
+  assert.deepEqual(v.unavailable, ["sandbox", "behavioral_ml"]);
+  assert.ok(!v.checked.includes("sandbox"));
+});
+
 test("the worst signal wins and reasons are sorted worst first", () => {
   const v = computeVerdict(
     done(
