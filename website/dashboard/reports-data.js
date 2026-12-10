@@ -141,6 +141,12 @@
     return "Threshold decision unavailable";
   }
 
+  function riskOutlookText(value) {
+    if (typeof value !== "string") return null;
+    const previousNotes = /(?:The sandbox report does not say whether its recorded activity came from the file|Reported sandbox totals may include background activity|Based on this scan['’]s recorded evidence)\.?/gi;
+    return value.replace(previousNotes, "").trim() || null;
+  }
+
   function view(sample) {
     const telemetry = sandbox(sample);
     // An explicitly failed/empty sandbox must not make historical ML output look reliable.
@@ -161,8 +167,8 @@
     const llmReport = report(sample, "llm");
     const llm = llmReport ? {
       status: typeof llmReport.explanation_status === "string" ? llmReport.explanation_status : "not_generated",
-      text: typeof llmReport.explanation === "string" && llmReport.explanation.trim() ? llmReport.explanation.trim() : null,
-      riskSummary: typeof llmReport.risk_summary === "string" && llmReport.risk_summary.trim() ? llmReport.risk_summary.trim() : null,
+      text: riskOutlookText(llmReport.explanation),
+      riskSummary: riskOutlookText(llmReport.risk_summary),
       provider: ["openai", "groq"].includes(llmReport.explanation_provider) ? llmReport.explanation_provider : null,
       error: typeof llmReport.explanation_error === "string" ? llmReport.explanation_error : null,
     } : null;

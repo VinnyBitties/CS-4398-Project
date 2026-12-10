@@ -83,6 +83,10 @@ test("a malicious signature verdict stays distinct from an advisory behavioral s
   sample.results.push(
     { stage: "file_type", status: "complete", report: { format: "shell" } },
     { stage: "static_ml", status: "complete", report: { status: "unavailable", reason: "script_model_not_configured" } },
+    { stage: "llm", status: "complete", report: {
+      explanation_status: "generated", explanation_provider: "openai",
+      explanation: "A known signature matched.\n\nThe sandbox report does not say whether its recorded activity came from the file.\n\nBased on this scan’s recorded evidence.",
+    } },
   );
   Object.assign(sample.results.find(row => row.stage === "behavioral_ml").report, {
     risk_score: .259, threshold: .242, risk_level: "low", malicious: true, advisory_only: true,
@@ -98,6 +102,8 @@ test("a malicious signature verdict stays distinct from an advisory behavioral s
   assert.match(await page.locator("#risk-threshold").innerText(), /24\.2/);
   assert.match(await page.locator("#risk-source").innerText(), /Advisory score/);
   assert.match(await page.locator("#static-ml-source").innerText(), /static model for this script type is unavailable/);
+  assert.equal(await page.locator("#llm-explanation").innerText(), "A known signature matched.");
+  assert.equal(await page.locator("#llm-note").isVisible(), false);
 });
 
 test("Home and Reports show the YARA-adjusted static score when a PE score conflicts", async t => {

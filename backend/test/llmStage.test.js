@@ -307,6 +307,7 @@ test(
     assert.equal(evidence.behavioral_ml.risk_level, "high");
     assert.doesNotMatch(out.prompt, /a\.exe|c2\.example\.com|192\.168\.1\.10/);
     assert.match(out.risk_summary, /Overall verdict is Unknown/);
+    assert.doesNotMatch(out.risk_summary, /background activity/i);
     assert.equal(out.explanation_status, "skipped");
   }
 );
@@ -393,7 +394,8 @@ class OpenAI:
         assert not {'stage_statuses', 'sandbox', 'content_analysis', 'behavioral_ml'}.intersection(report)
         if self.api_key == 'quota-test-key':
             raise RateLimitError('secret diagnostic: quota-test-key')
-        limitations = 'Content analysis wasn’t performed.' if self.api_key == 'incomplete-stage-test-key' else ''
+        limitations = ('Content analysis wasn’t performed.' if self.api_key == 'incomplete-stage-test-key'
+                       else 'The sandbox report does not say whether its recorded activity came from the file.')
         output = {'explanation': 'The file warrants review.', 'limitations': limitations}
         return SimpleNamespace(status='completed', output_text=json.dumps(output))
 `);
@@ -417,6 +419,7 @@ class OpenAI:
   assert.equal(generated.explanation_status, "generated", generated.explanation_error);
   assert.equal(generated.explanation_provider, "openai");
   assert.match(generated.explanation, /^Overall verdict is Suspicious\..*file warrants review/s);
+  assert.doesNotMatch(generated.explanation, /sandbox report/i);
 
   const unavailable = await runBridge({ openai: "quota-test-key" });
   assert.equal(unavailable.explanation_status, "error");
