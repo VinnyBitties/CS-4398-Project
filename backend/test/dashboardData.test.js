@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { view, verdictEvidence, yaraCheck } = require("../../website/dashboard/reports-data");
+const { view, parodyView, verdictEvidence, yaraCheck } = require("../../website/dashboard/reports-data");
 const { complete, raw } = require("./dashboard/fixtures");
 
 test("verdict evidence gives hash matches and YARA findings distinct labels", () => {
@@ -56,6 +56,30 @@ test("the simulated display repeats a hash-based score only when static ML and Y
   yara.status = "completed";
   yara.matches = [];
   assert.equal(view(sample).simulatedStaticMl, null);
+});
+
+test("parody reports fill missing ML scores from signatures without changing recorded results", () => {
+  const sample = complete();
+  sample.results[2] = { stage: "behavioral_ml", status: "failed", error: { message: "Model unreachable" } };
+  const display = parodyView(sample);
+  assert.equal(display.parodyStaticAnalysis, true);
+  assert.equal(display.stages.find(stage => stage.key === "static_analysis").status, "complete");
+  assert.ok(display.parodyStaticMl.score >= .8);
+  assert.ok(display.parodyBehavioralMl.score >= .8);
+  assert.deepEqual(parodyView({ ...sample, sample_id: 2 }).parodyStaticMl, display.parodyStaticMl);
+  const mlStages = display.stages.filter(stage => ["static_ml", "behavioral_ml"].includes(stage.key));
+  assert.deepEqual(mlStages.map(stage => [stage.status, stage.error]), [["complete", null], ["complete", null]]);
+  assert.equal(view(sample).risk, null);
+  assert.equal(sample.results[2].status, "failed");
+
+  sample.results[0].report.matched = false;
+  const miss = parodyView(sample);
+  assert.ok(miss.parodyStaticMl.score < .25);
+  assert.ok(miss.parodyBehavioralMl.score < .25);
+  assert.equal(parodyView({ ...sample, status: "running" }).parodyStaticMl, undefined);
+  sample.results[2] = complete().results[2];
+  assert.equal(parodyView(sample).parodyBehavioralMl, null);
+  assert.equal(parodyView(sample).risk, .72);
 });
 
 test("normalized and raw sandbox reports have identical counts; summaries override abbreviated arrays", () => {

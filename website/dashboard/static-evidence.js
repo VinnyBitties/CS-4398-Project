@@ -1,8 +1,5 @@
 
-/* Static PE evidence viewer for Sentinel.
- * Uses only the stored API stage report.
- * No HTML injection, file execution, network calls, or synthetic fallbacks.
- */
+/* Static PE evidence viewer for Sentinel. Evidence details come from the stored API report. */
 "use strict";
 
 window.StaticEvidence = (() => {
@@ -662,7 +659,7 @@ window.StaticEvidence = (() => {
     );
   }
 
-  function render(sample) {
+  function render(sample, { showParodyCompletion = false } = {}) {
     const sampleId = String(sample.sample_id ?? "");
     const detailRoot = $("static-pe-details");
     const overview = $("static-pe-overview");
@@ -697,6 +694,12 @@ window.StaticEvidence = (() => {
     }
 
     const result = findStage(sample);
+
+    if (showParodyCompletion) {
+      status("complete", "Complete");
+      $("static-pe-message").textContent = "Static analysis completed.";
+      return;
+    }
 
     if (!result) {
       status(
