@@ -10,7 +10,7 @@ The frontend provides account/guest entry, multi-format file or URL submission, 
 | --- | --- |
 | `website/index.html` | Login, registration, and guest entry |
 | `website/api.js` | Shared authenticated Fetch wrapper, submissions, history/detail calls |
-| `website/dashboard/home.html` | File/URL input, supported extension list, stage progress, summarized content findings, Reports link |
+| `website/dashboard/home.html` | File input, supported extension list, stage progress, summarized content findings, Reports link |
 | `website/dashboard/reports.html` | Paged history and selected-scan panels |
 | `website/dashboard/reports.js` | History, selection, polling, retry, safe DOM updates |
 | `website/dashboard/reports-data.js` | Browser/Node shared behavioral and stage-state normalization |
@@ -32,7 +32,7 @@ On `app.coinflipdefense.com`, the landing page displays **Sign in with Google** 
 
 Home accepts click or drag-and-drop files from a documented extension list covering executables, Office, PDF, scripts, source, archives, shortcuts, and web content. Extension filtering is a picker/usability guard only; backend `file_type` detection from bytes is authoritative.
 
-Files use multipart field `file` with `POST /api/samples`. URLs use `{ "url": value }` with `POST /api/links`. The backend validates/normalizes URLs and never fetches them.
+Files use multipart field `file` with `POST /api/samples`. The dashboard no longer offers link submission; the backend still accepts `{ "url": value }` at `POST /api/links` for API clients, and existing link scans still display in Reports.
 
 ### Progress and result navigation
 
@@ -61,7 +61,6 @@ Active scans refresh every two seconds. Polling pauses while the tab is hidden, 
 | Current user | `GET /api/auth/me` |
 | Register/login/logout | `POST /api/auth/register`, `/login`, `/logout` |
 | Submit file | `POST /api/samples` |
-| Submit URL | `POST /api/links` |
 | Paged scan history | `GET /api/samples?limit=20&offset=N` |
 | Selected scan/polling | `GET /api/samples/:id` |
 

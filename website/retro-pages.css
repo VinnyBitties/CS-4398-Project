@@ -14,8 +14,6 @@ body { margin:0; min-height:100vh; color:#222; }
 .home-page .coin-container { width:120px; height:120px; margin:22px auto; font-size:48px; }
 .home-page .input-container { max-width:460px; margin:0 auto 15px; }
 .home-page #drop-zone { height:155px; border:3px inset #eee; border-radius:0; background:#fff0c5; color:#5a3b00; font:bold 17px "Times New Roman",serif; text-align:center; }
-.home-page .link-container label { width:100%; display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-weight:bold; }
-.home-page .link-input { flex:1; min-width:0; }
 input:not([type="file"]) { padding:8px; border:2px inset #eee; border-radius:0; background:#fffdf3; color:#222; font:14px "Courier New",monospace; }
 input:not([type="file"]):focus-visible { outline:2px solid #956516; outline-offset:2px; }
 .home-page .submit-file-link-check > button { width:100%; height:auto; padding:8px; border:3px outset #eee; border-radius:0; background:#ffe082; font:bold 16px Arial,Helvetica,sans-serif; color:#222; }

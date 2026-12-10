@@ -58,7 +58,6 @@ const scans = {
 		form.append("file", file);
 		return api("/samples", { method: "POST", form });
 	},
-	submitLink: (url) => api("/links", { method: "POST", body: { url } }),
 	get: (id) => api("/samples/" + encodeURIComponent(id)),
 	list: (limit = 20, offset = 0) => api("/samples?limit=" + encodeURIComponent(limit) + "&offset=" + encodeURIComponent(offset)),
 };

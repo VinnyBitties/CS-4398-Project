@@ -101,7 +101,7 @@
 	<audio src="coin-flip.mp3" id="coinFlip"></audio>
 	<main class="page" tabindex="-1">
 		<header class="page-heading" data-retro-render><div><p class="eyebrow">:: WELCOME TO THE SCAN CENTER ::</p><h1>Coin Flip Defense</h1><p class="muted">Upload a file. Inspect the outcome.</p></div><a class="button primary" href="reports.html">[ Scan reports ]</a></header>
-		<div class="welcome-strip" data-retro-render>★ SCAN CENTER ONLINE ★ Choose a file or submit a link below.</div>
+		<div class="welcome-strip" data-retro-render>★ SCAN CENTER ONLINE ★ Choose a file below.</div>
 		<div class="content-container retro-panel" data-retro-render>
 			<h2 class="window-title">New scan</h2>
 			<div class="coin-container">
@@ -115,12 +115,6 @@
 					<label id="drop-zone">
 						<span id="drop-zone-text">Click or drop to upload.</span>
 						<input type="file" id="file-input" />
-					</label>
-				</div>
-				<div class="link-container">
-					<label>
-						Or enter link: 
-						<input type="text" id="link-input" class="link-input" placeholder="Enter link"></input>
 					</label>
 				</div>
 				<div class="submit-file-link-check">
@@ -297,7 +291,6 @@
 	const fileInput = document.getElementById("file-input");
 	const dropZone = document.getElementById("drop-zone");
 	const dropZoneText = document.getElementById("drop-zone-text");
-	const linkValue = document.getElementById("link-input");
 	
 	let submitValue = null;
 
@@ -332,11 +325,6 @@
 		return ACCEPTED_EXTENSIONS.includes(name.slice(dot));
 	}
 	
-	linkValue.addEventListener("keyup", (e) => {
-		dropZoneText.textContent = "Click or drop to upload."
-		submitValue = linkValue.value;
-	});
-	
 	function handleFile(file) {
 		if (!file) return;
 	
@@ -348,7 +336,6 @@
 		dropZoneText.textContent = file.name;
 	
 		//startSignal();
-		linkValue.value = "";
 		submitValue = file;
 	}
 	
@@ -605,12 +592,7 @@
 		if (scanning || submitValue == null) return;
 
 		let request;
-		if (typeof submitValue === "string") {
-			const url = submitValue.trim();
-			if (url === "") return;
-			inspecting.textContent = url;
-			request = () => scans.submitLink(url);
-		} else if (submitValue instanceof File && isAcceptedFile(submitValue)) {
+		if (submitValue instanceof File && isAcceptedFile(submitValue)) {
 			const file = submitValue;
 			inspecting.textContent = file.name;
 			request = () => scans.submitFile(file);
@@ -653,7 +635,6 @@
 		scanMessage.textContent = "";
 		submitValue = null;
 		fileInput.value = "";
-		linkValue.value = "";
 		dropZoneText.textContent = "Click or drop to upload.";
 		progressContent.style.display = "none";
 		submitContent.style.display = "";
