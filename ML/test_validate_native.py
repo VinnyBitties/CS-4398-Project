@@ -7,6 +7,15 @@ import validate_native as validation
 
 
 class NativeValidationTests(unittest.TestCase):
+    def test_behavioral_view_projects_only_attributed_runtime_features(self):
+        rows = validation.load_cohort(validation.HANDOFF / "development" / "manifest.json", "development")[:1]
+        scored, vectors, unavailable = validation.replay(rows, "behavioral")
+        self.assertEqual(scored, rows)
+        self.assertFalse(unavailable)
+        all_features = validation.native.extract(validation.read_json(rows[0]["path"]), "targets")
+        self.assertEqual(vectors[0].tolist(), [all_features[key] for key in validation.FEATURE_VIEWS["behavioral"]])
+        self.assertTrue(all(key.startswith("dynamic_") for key in validation.FEATURE_VIEWS["behavioral"]))
+
     def test_threshold_uses_software_groups(self):
         # The benign variant with the highest score controls its group's false alarm.
         # The malicious variant with the lowest score controls whether its group is detected.

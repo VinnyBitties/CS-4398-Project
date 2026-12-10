@@ -26,7 +26,7 @@ sys.path.insert(0, str(HANDOFF / "code"))
 import native_release_features as native
 
 VIEW = "targets"
-COLUMNS = native.columns(VIEW)
+FEATURE_VIEWS = {VIEW: native.columns(VIEW), "behavioral": list(native.CONTRACTS[VIEW][1])}
 EXTRACTOR = {
     name: hashlib.sha256((HANDOFF / "code" / name).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     for name in (*native.DEPENDENCIES, "native_release_features.py")
@@ -95,7 +95,8 @@ def check_disjoint(rows, excluded_sha, excluded_groups):
         raise ValueError(f"Cohort overlaps excluded data: {len(hashes)} SHA-256s, {len(groups)} software groups.")
 
 
-def replay(rows):
+def replay(rows, feature_view=VIEW):
+    columns = FEATURE_VIEWS[feature_view]
     valid, vectors, unavailable = [], [], []
     for row in rows:
         if row["path"] is None:
@@ -114,8 +115,8 @@ def replay(rows):
             unavailable.append((row, error.code))
             continue
         valid.append(row)
-        vectors.append([values[column] for column in COLUMNS])
-    return valid, np.asarray(vectors, dtype=float).reshape(-1, len(COLUMNS)), unavailable
+        vectors.append([values[column] for column in columns])
+    return valid, np.asarray(vectors, dtype=float).reshape(-1, len(columns)), unavailable
 
 
 def forest(estimator="random-forest"):
@@ -220,7 +221,8 @@ def fit(args):
     rows = load_cohort(manifest, "development")
     if any(row["sha"] == REGRESSION_SHA for row in rows):
         raise ValueError("The ChatGPT installer regression sample cannot enter development.")
-    scored, x, unavailable = replay(rows)
+    feature_view = args.feature_view
+    scored, x, unavailable = replay(rows, feature_view)
     if unavailable:
         raise ValueError("The retained development targets view must replay for all records.")
     y = np.asarray([row["label"] for row in scored])
@@ -234,8 +236,9 @@ def fit(args):
     # The calibrator sees grouped out-of-fold scores. The final test cohort is still unopened.
     model = calibrated_forest(x, y, groups, args.estimator)
     artifact = {
-        "kind": "experimental-native-targets", "estimator": args.estimator, "sklearn_version": sklearn.__version__,
-        "extractor": EXTRACTOR, "columns": COLUMNS, "model": model, "threshold": threshold,
+        "kind": f"experimental-native-{feature_view}", "feature_view": feature_view,
+        "estimator": args.estimator, "sklearn_version": sklearn.__version__,
+        "extractor": EXTRACTOR, "columns": FEATURE_VIEWS[feature_view], "model": model, "threshold": threshold,
         "target_fpr": args.target_fpr, "target_recall": args.target_recall,
         "base_rate": float(y.mean()), "development_manifest_sha256": sha256(manifest),
         "development_sha": [row["sha"] for row in rows], "development_groups": sorted(set(groups.tolist())),
@@ -245,6 +248,7 @@ def fit(args):
         joblib.dump(artifact, stream)
     report = {
         "status": "development_only", "label_basis": "unverified_publisher_labels", "estimator": args.estimator,
+        "feature_view": feature_view,
         "records": len(rows), "software_groups": len(set(groups)), "threshold": threshold,
         "target_false_alarm_rate": args.target_fpr, "target_detection_rate": args.target_recall,
         "artifact_sha256": sha256(args.artifact),
@@ -260,8 +264,11 @@ def evaluate(args):
     manifest = args.fresh_manifest or (HANDOFF / "historical-test" / "manifest.json")
     kind = "fresh" if args.fresh_manifest else "historical-test"
     artifact = joblib.load(args.artifact)  # Only load artifacts produced by the trusted local fit command.
+    feature_view = artifact.get("feature_view", VIEW)
+    if feature_view not in FEATURE_VIEWS:
+        raise ValueError("The frozen model uses an unknown native feature view.")
     if (artifact["kind"], artifact["sklearn_version"], artifact["extractor"], artifact["columns"]) != (
-        "experimental-native-targets", sklearn.__version__, EXTRACTOR, COLUMNS
+        f"experimental-native-{feature_view}", sklearn.__version__, EXTRACTOR, FEATURE_VIEWS[feature_view]
     ):
         raise ValueError("The frozen model and current extractor or scikit-learn version disagree.")
     rows = load_cohort(manifest, kind)
@@ -271,7 +278,7 @@ def evaluate(args):
         check_disjoint(rows, [row["sha"] for row in historical], [row["group"] for row in historical])
     if len({row["label"] for row in rows}) != 2:
         raise ValueError("Evaluation requires both benign and malicious records.")
-    scored, x, unavailable = replay(rows)
+    scored, x, unavailable = replay(rows, feature_view)
     y = np.asarray([row["label"] for row in scored], dtype=int)
     model = artifact["model"]
     probabilities = model.predict_proba(x)[:, 1] if scored else np.empty(0)
@@ -298,6 +305,7 @@ def evaluate(args):
     write_report(args.out, {
         "cohort": kind,
         "estimator": artifact.get("estimator", "random-forest"),
+        "feature_view": feature_view,
         "label_basis": "reviewer_attestations_to_audit" if kind == "fresh" else "unverified_publisher_labels",
         "status": "requires_external_review" if kind == "fresh" and all(checks.values()) else "experimental",
         "artifact_sha256": sha256(args.artifact), "evaluation_manifest_sha256": sha256(manifest),
@@ -315,6 +323,8 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     train = commands.add_parser("fit", help="Fit and freeze using the retained development records.")
     train.add_argument("--estimator", choices=("random-forest", "extra-trees"), default="random-forest")
+    train.add_argument("--feature-view", choices=FEATURE_VIEWS, default=VIEW,
+                       help="Use PE and behavioral evidence together, or keep only attributed behavioral features.")
     train.add_argument("--target-fpr", type=float, default=.01)
     train.add_argument("--target-recall", type=float, default=.90)
     test = commands.add_parser("evaluate", help="Evaluate a frozen candidate on saved native inputs.")

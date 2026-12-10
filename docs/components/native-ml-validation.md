@@ -32,6 +32,27 @@ artifact and report paths. The default remains the original random forest so
 existing results can be reproduced. Compare candidates within development and
 freeze the choice before evaluating on fresh files.
 
+Use `fit --feature-view behavioral` to test the six attributed runtime features alone. The capture replay still validates PE identity and the capture window. Use a separate artifact and report path for this candidate. It shares the same grouped validation and false-alarm target, and its measurements differ from the current local scoring service's VM-wide counts.
+
+In a local replay at the 1% grouped false-alarm target, the runtime-only candidate selected a threshold of 0.828 from the 287 development captures. On the 96 historical records it flagged 1 of 50 benign-labeled records and detected 14 of 46 malicious-labeled records. Its observed false-alarm rate and recall fell short of the release targets.
+
+In three separate sandbox runs of the same benign text-only PDF, the current local service scored 25.9%, 63.1%, and 63.1%. A recorded command line referenced the fixture in all three captures, and the service returned no verified sample process GUID. New PDF scans retain static findings and sandbox observations with behavioral scoring unavailable. A PDF evaluation needs separately reviewed labels and repeated captures that verify the viewer opened the file, bind its process tree to the upload, and cover a fixed window.
+
+## Evaluate behavior by file type
+
+`ML/validate_behavioral_formats.py` fits and evaluates a separate behavioral candidate for `pdf`, `pe`, `pptx`, `shell`, `python`, or `text`. It reads saved JSON captures. It uses the first 30 seconds of a verified sample process and counts its descendants, connections, DNS queries, file creations, registry changes, and remote thread events. Keep one VM, collector, and viewer or interpreter setup per capture profile so the development and holdout captures represent the same deployment.
+
+Each manifest uses the fresh record fields below and adds top-level `file_type` and `capture_profile`. Each `native_input_path` points to a `cfd-unified-input-v1` envelope with a SHA-256 and run UUID bound to its dynamic report. The report follows the existing native collection contract and records `collection.file_type`, `collection.capture_profile`, and `collection.sample_process_guid`. The collector marks the corresponding root event `verified_sample_open` for PDFs, slides, and text or `verified_sample_launch` for executables and scripts. The marker represents verified sample-specific evidence. A command line that mentions the filename is insufficient evidence for the marker. Use a null path for unavailable captures so they count against measured coverage.
+
+Use separate software groups for development and holdout. The development cohort needs both classes in each of five grouped folds so the cutoff can be chosen from out-of-fold scores. Use the same format and capture profile for the holdout.
+
+```powershell
+.\.venv\Scripts\python.exe -B .\ML\validate_behavioral_formats.py fit --manifest path\to\pdf-development.json --artifact .\ML\models\pdf-behavioral-candidate.joblib --out .\ML\models\pdf-behavioral-development.json
+.\.venv\Scripts\python.exe -B .\ML\validate_behavioral_formats.py evaluate --manifest path\to\pdf-holdout.json --artifact .\ML\models\pdf-behavioral-candidate.joblib --out .\ML\models\pdf-behavioral-holdout.json
+```
+
+The holdout report records coverage and one-sided group bounds for the existing 1% false-alarm and 90% detection targets. An unscored malicious file counts against detection. The existing live behavioral service uses a different feature schema and keeps its current deployment settings during offline validation.
+
 ## Run the fresh evaluation
 
 Keep a representative prospective sample of uploads and retain all eligible
