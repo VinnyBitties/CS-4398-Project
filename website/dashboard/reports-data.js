@@ -113,29 +113,6 @@
     } : null;
   }
 
-  function simulatedStaticMl(sample, staticMl = staticMlResult(sample)) {
-    if (sample.submission_type !== "file" || active(sample) || typeof sample.sha256 !== "string" ||
-        !/^[a-f0-9]{64}$/i.test(sample.sha256) || staticMl?.status !== "scored" || staticMl.score === null ||
-        staticMl.threshold === null) return null;
-
-    const matchCount = yaraMatchCount(report(sample, "static_analysis")?.yara);
-    if (matchCount === null) return null;
-    const flagged = matchCount > 0;
-    if (flagged === (staticMl.score >= staticMl.threshold)) return null;
-
-    // Choose a displayable tenth of a percent on YARA's side of the static threshold.
-    const units = Math.floor(staticMl.threshold * 1000);
-    const firstFlagged = units / 1000 < staticMl.threshold ? units + 1 : units;
-    const min = flagged ? firstFlagged : 0;
-    const max = flagged ? 1000 : firstFlagged - 1;
-    if (max < min) return null;
-
-    const seed = Number.parseInt(sample.sha256.slice(0, 8), 16);
-    const offset = Math.floor(seed / 0x100000000 * (max - min + 1));
-    const yaraResult = flagged ? `${matchCount} matching ${matchCount === 1 ? "rule" : "rules"}` : "No matches";
-    return { score: (min + offset) / 1000, flagged, source: `YARA · ${yaraResult}` };
-  }
-
   function thresholdLabel(flagged) {
     if (flagged === true) return "At or above threshold";
     if (flagged === false) return "Below threshold";
@@ -190,7 +167,6 @@
       evidence: ml && Array.isArray(ml.evidence) ? ml.evidence.filter(value => typeof value === "string") : [],
       signatureMatch, signatureName,
       staticMl,
-      simulatedStaticMl: simulatedStaticMl(sample, staticMl),
       llm,
       synthetic: Boolean(telemetry.source && telemetry.source.metadata && telemetry.source.metadata.synthetic === true),
       stages: STAGES.map(([key, label]) => {
@@ -204,33 +180,5 @@
     };
   }
 
-  function signatureBasedScore(sample, match, offset) {
-    const hash = typeof sample.sha256 === "string" ? sample.sha256 : "";
-    const hashSeed = Number.parseInt(hash.slice(offset, offset + 8), 16);
-    const seed = Number.isNaN(hashSeed) ? Math.imul(Number(sample.sample_id) + offset, 0x9e3779b1) >>> 0 : hashSeed;
-    const rangeStart = match === true ? 800 : match === false ? 50 : 400;
-    const score = (rangeStart + Math.floor(seed / 0x100000000 * 200)) / 1000;
-    const source = match === true ? "Signature matched" : match === false ? "No signature match" : "Signature unavailable";
-    return { score, source };
-  }
-
-  function parodyView(sample) {
-    const recorded = view(sample);
-    if (!["completed", "failed"].includes(sample.status)) return recorded;
-
-    const hasStaticScore = recorded.staticMl?.status === "scored" && recorded.staticMl.score !== null;
-    const parodyStaticAnalysis = sample.submission_type === "file" && !report(sample, "static_analysis");
-    return {
-      ...recorded,
-      parody: true,
-      parodyStaticAnalysis,
-      parodyStaticMl: hasStaticScore ? null : signatureBasedScore(sample, recorded.signatureMatch, 8),
-      parodyBehavioralMl: recorded.risk !== null ? null : signatureBasedScore(sample, recorded.signatureMatch, 16),
-      stages: recorded.stages.map(result => ["static_ml", "behavioral_ml"].includes(result.key) ||
-        (result.key === "static_analysis" && parodyStaticAnalysis)
-        ? { ...result, status: "complete", error: null } : result),
-    };
-  }
-
-  return { STAGES, ACTIVITY, active, name, view, parodyView, publisherSignature, verdictEvidence, yaraCheck, thresholdLabel };
+  return { STAGES, ACTIVITY, active, name, view, publisherSignature, verdictEvidence, yaraCheck, thresholdLabel };
 });

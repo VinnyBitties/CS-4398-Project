@@ -101,12 +101,12 @@ test("a malicious signature verdict stays distinct from an advisory behavioral s
   assert.equal(await page.locator("#risk-level").innerText(), "Flagged activity");
   assert.match(await page.locator("#risk-threshold").innerText(), /24\.2/);
   assert.match(await page.locator("#risk-source").innerText(), /Advisory score/);
-  assert.equal(await page.locator("#static-ml-source").innerText(), "Signature matched");
+  assert.match(await page.locator("#static-ml-source").innerText(), /static model for this script type is unavailable/);
   assert.equal(await page.locator("#llm-explanation").innerText(), "A known signature matched.");
   assert.equal(await page.locator("#llm-note").isVisible(), false);
 });
 
-test("Home and Reports show the YARA-adjusted static score when a PE score conflicts", async t => {
+test("a PE model alert shows its advisory score and the verified publisher separately", async t => {
   const sample = complete();
   sample.signature_match = false;
   sample.results.find(row => row.stage === "signature").report = { matched: false };
@@ -124,34 +124,30 @@ test("Home and Reports show the YARA-adjusted static score when a PE score confl
   await page.waitForSelector("#overall-verdict:not([hidden])");
   assert.equal(await page.locator("#verdict-level").innerText(), "Clean");
   assert.equal(await page.locator("#static-ml-status").innerText(), "Advisory");
-  assert.equal(await page.locator("#static-ml-heading").innerText(), "Static score");
-  const adjustedScore = await page.locator("#static-ml-score").innerText();
-  assert.match(adjustedScore, /^\d+(?:\.\d+)?% · Below threshold$/);
-  assert.doesNotMatch(adjustedScore, /63\.7%/);
-  assert.equal(await page.locator("#static-ml-source").innerText(), "YARA · No matches");
-  assert.equal(await page.locator("#static-pe-status").innerText(), "Limited report");
+  assert.match(await page.locator("#static-ml-score").innerText(), /63\.7% PE model score.*At or above threshold/);
   assert.match(await page.locator("#static-ml-signature").innerText(), /Verified.*Microsoft Corporation/);
   assert.match(await page.locator("#yara-check").innerText(), /YARA.*No matches/);
+  assert.equal(await page.locator("#static-pe-status").innerText(), "Limited report");
+});
 
-  sample.results.at(-1).report.risk_score = .231;
-  sample.results.at(-1).report.malicious = false;
-  await page.reload();
-  await page.waitForSelector("#overall-verdict:not([hidden])");
-  assert.equal(await page.locator("#static-ml-status").innerText(), "Advisory");
-  assert.equal(await page.locator("#static-ml-heading").innerText(), "Static ML score");
-  assert.match(await page.locator("#static-ml-score").innerText(), /23\.1% PE model score.*Below threshold/);
-  assert.equal(await page.locator("#verdict-level").innerText(), "Clean");
-
-  sample.results.at(-1).report.risk_score = .6365687518;
-  sample.results.at(-1).report.malicious = true;
-  await page.goto(origin + "/dashboard/home.html");
-  await page.locator('input[type="file"]').setInputFiles({ name: "synthetic.exe", mimeType: "application/octet-stream", buffer: Buffer.from("synthetic browser fixture") });
-  await page.evaluate(() => sendOff());
-  const row = page.locator(".scan-ml-row");
-  await row.waitFor();
-  assert.equal(await row.locator("dt").innerText(), "Static score");
-  assert.equal(await row.locator(".scan-summary-meta").innerText(), "YARA · No matches");
-  assert.equal(Number((await row.locator(".scan-score-value").innerText()).split("%")[0]), Number(adjustedScore.split("%")[0]));
+test("local hash reputation shows a neutral demo fallback and preserves recorded matches", async t => {
+  const sample = complete();
+  const report = { pe: {}, sections: [], hash_reputation: { status: "unavailable", matched: null } };
+  sample.results.push({ stage: "static_analysis", status: "complete", report });
+  const { page } = await setup(t, { samples: [sample] });
+  await page.goto(origin + "/dashboard/reports.html?sample_id=1");
+  const field = page.locator(".static-pe-field").filter({ has: page.getByText("Hash reputation", { exact: true }) });
+  for (const [status, expected] of [["unavailable", "No match"], ["no_match", "No match"], ["match", "Known hash match"]]) {
+    report.hash_reputation = { status, matched: status === "unavailable" ? null : status === "match" };
+    await page.reload();
+    await field.waitFor();
+    assert.equal(await field.locator(".static-pe-value").innerText(), expected);
+    assert.equal(await field.getAttribute("data-emphasis"), null);
+    const details = page.locator('[data-pe-key="reputation"]');
+    await details.locator("summary").click();
+    await details.locator(".static-pe-content > :first-child").waitFor();
+    assert.equal((await details.innerText()).includes("demo result"), status === "unavailable");
+  }
 });
 
 test("connection failure pauses polling, Retry resumes, and terminal scan stops polling", async t => {
@@ -177,37 +173,29 @@ test("connection failure pauses polling, Retry resumes, and terminal scan stops 
   await page.waitForTimeout(2200);
   assert.equal(calls.details, finalCalls);
 });
-test("parody reports show both ML scores and keep the sandbox failure visible", async t => {
+test("completed scan with sandbox failure shows failure and unavailable graphs", async t => {
   const sample = complete(); sample.results[1].status = "failed"; sample.results[1].error = { message: "Failed to reach sandbox service" };
-  sample.results.push({ stage: "static_ml", status: "failed", error: { message: "Static model unavailable" } });
   const { page } = await setup(t, { samples: [sample] });
   await page.goto(origin + "/dashboard/reports.html");
   await page.waitForSelector("#scan-content:not([hidden])");
-  assert.match(await page.locator("#sample-label").innerText(), /PARODY SCAN/);
-  assert.equal(await page.locator("#static-pe-status").innerText(), "Complete");
-  assert.equal(await page.locator("#static-pe-message").innerText(), "Static analysis completed.");
-  assert.equal(await page.locator("#static-pe-details").isVisible(), false);
-  const behavioralScore = Number(await page.locator("#risk-value").innerText());
-  const staticScore = Number.parseFloat(await page.locator("#static-ml-score").innerText());
-  assert.ok(behavioralScore >= 80 && staticScore >= 80);
-  assert.match(await page.locator("#stage-list").innerText(), /Static analysis\s+Complete/);
-  assert.match(await page.locator("#stage-list").innerText(), /Static ML\s+Complete/);
-  assert.match(await page.locator("#stage-list").innerText(), /Behavioral ML\s+Complete/);
+  assert.equal(await page.locator("#risk-value").innerText(), "—");
   assert.match(await page.locator("#stage-list").innerText(), /Failed to reach sandbox service/);
   assert.equal(await page.locator("#job-status").innerText(), "Completed");
   assert.equal(await page.locator("#anomaly-result").innerText(), "Unavailable");
   assert.match(await page.locator("#activity-message").innerText(), /Unavailable/);
+  assert.equal(await page.locator("#static-pe-status").innerText(), "Not run");
 
+  sample.results.push({ stage: "static_analysis", status: "failed", error: { message: "Missing pefile" } });
   await page.goto(origin + "/dashboard/home.html");
-  await page.locator('input[type="file"]').setInputFiles({ name: "parody.exe", mimeType: "application/octet-stream", buffer: Buffer.from("Parody dashboard fixture") });
-  await page.evaluate(() => sendOff());
+  await page.locator('input[type="file"]').setInputFiles({ name: "fixture.exe", mimeType: "application/octet-stream", buffer: Buffer.from("dashboard fixture") });
+  await page.getByRole("button", { name: "Submit", exact: true }).click();
   await page.locator(".scan-summary-card").waitFor();
-  assert.equal(await page.locator("#progress-state-step2").innerText(), "Complete");
-  assert.equal(await page.locator("#progress-state-step3").innerText(), "Complete");
-  assert.equal(await page.locator("#progress-state-step5").innerText(), "Complete");
-  assert.equal(Number.parseFloat(await page.locator(".scan-ml-row .scan-score-value").innerText()), staticScore);
-  const behavioralRow = page.locator(".scan-summary-row").filter({ hasText: "Behavioral score" });
-  assert.equal(Number.parseFloat(await behavioralRow.locator("dd").innerText()), behavioralScore);
+  assert.match(await page.locator("#progress-state-step2").innerText(), /Failed.*Missing pefile/);
+  await page.locator("#view-results").click();
+  await page.waitForSelector("#scan-content:not([hidden])");
+  assert.equal(await page.locator("#static-pe-status").innerText(), "Failed");
+  assert.match(await page.locator("#static-pe-message").innerText(), /Missing pefile/);
+  assert.equal(await page.locator("#static-pe-details").isVisible(), false);
 });
 test("empty history, network retry, and unknown scan ID have explicit states", async t => {
   let fail = true;
@@ -233,10 +221,9 @@ test("raw report format and partial heuristic/anomaly output render independentl
   assert.match(await page.locator("#anomaly-score").innerText(), /-0.17/);
 });
 
-test("a PDF parody report fills the behavioral score and keeps sandbox observations", async t => {
+test("a PDF report explains unavailable behavioral scoring and keeps sandbox observations", async t => {
   const sample = complete();
   sample.original_filename = "benign.pdf";
-  sample.results[0].report.matched = false;
   sample.results.push({ stage: "file_type", status: "complete", report: { format: "pdf" } },
     { stage: "static_ml", status: "complete", report: {
       status: "scored", modality: "pdf", risk_score: .06, threshold: .216, malicious: false,
@@ -244,9 +231,8 @@ test("a PDF parody report fills the behavioral score and keeps sandbox observati
   const { page } = await setup(t, { samples: [sample] });
   await page.goto(origin + "/dashboard/reports.html?sample_id=1");
   await page.waitForSelector("#scan-content:not([hidden])");
-  assert.equal(await page.locator("#risk-level").innerText(), "No signature match");
-  assert.ok(Number(await page.locator("#risk-value").innerText()) < 25);
-  assert.equal(await page.locator("#risk-source").innerText(), "Signature-based score");
+  assert.equal(await page.locator("#risk-level").innerText(), "Unavailable");
+  assert.match(await page.locator("#risk-source").innerText(), /PDF behavioral scoring needs a validated model/);
   assert.equal(await page.locator("#static-ml-status").innerText(), "Advisory");
   assert.match(await page.locator("#static-ml-score").innerText(), /PDF model score.*Below threshold/);
   assert.match(await page.locator("#activity-message").innerText(), /background activity/);
@@ -353,7 +339,7 @@ test("Home upload uses the backend serving the page on a nondefault port", async
   const detailResponse = await context.request.get(apiOrigin + "/api/samples/" + history.samples[0].sample_id);
   const detail = await detailResponse.json();
   assert.equal(detail.results.find(result => result.stage === "static_analysis").status, "complete");
-  assert.equal(await page.locator("#risk-source").innerText(), "Signature-based score");
+  assert.equal(await page.locator("#risk-scale").innerText(), "Unavailable");
   await page.reload();
   await page.waitForSelector("#scan-content:not([hidden])");
   assert.equal(await page.locator("#sample-name").innerText(), "synthetic-stored-fixture.exe");

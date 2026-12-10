@@ -129,17 +129,17 @@ def prepare_ml_python() -> Path:
     return python
 
 
-def ensure_analyzer_support(python: Path) -> None:
+def ensure_analyzer_support(python: str) -> None:
     """Install pefile and yara-python for malware_detection/analyze.py."""
     available = subprocess.run(
-        [str(python), "-c", "import pefile, yara"], cwd=ROOT,
+        [python, "-c", "import pefile, yara"], cwd=BACKEND,
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
     if available.returncode == 0:
         return
     print("Installing PE analyzer dependencies...", flush=True)
     result = subprocess.run(
-        [str(python), "-m", "pip", "install", "-r", str(ANALYZER_REQUIREMENTS)], cwd=ROOT
+        [python, "-m", "pip", "install", "-r", str(ANALYZER_REQUIREMENTS)], cwd=BACKEND
     )
     if result.returncode:
         # Not fatal: every other stage still runs, and the report says why
@@ -294,7 +294,6 @@ def main() -> int:
         # The backend's Python stages use this environment unless
         # backend/.env sets PYTHON_PATH (see backend/src/config.js).
         runtime_python = prepare_ml_python()
-        ensure_analyzer_support(runtime_python)
 
         # Read the same dotenv and environment settings as the backend.
         settings = subprocess.check_output(node + ["-e", """
@@ -306,6 +305,7 @@ def main() -> int:
             }));
         """], cwd=BACKEND, text=True)
         config = json.loads(settings)
+        ensure_analyzer_support(config["python"])
         ensure_office_analysis_support(config["python"])
         ensure_osslsigncode(config["osslsigncodePath"])
         site_url = f"http://localhost:{config['port']}/"

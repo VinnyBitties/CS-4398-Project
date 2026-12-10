@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { view, parodyView, verdictEvidence, yaraCheck } = require("../../website/dashboard/reports-data");
+const { view, verdictEvidence, yaraCheck } = require("../../website/dashboard/reports-data");
 const { complete, raw } = require("./dashboard/fixtures");
 
 test("verdict evidence gives hash matches and YARA findings distinct labels", () => {
@@ -23,63 +23,15 @@ test("verdict evidence gives hash matches and YARA findings distinct labels", ()
   assert.equal(yaraCheck(sample), null);
 });
 
-test("the simulated display repeats a hash-based score only when static ML and YARA disagree", () => {
+test("a later failed PE analysis supersedes earlier evidence", () => {
   const sample = complete();
-  const yara = { status: "completed", matches: [] };
-  const staticMl = { status: "scored", risk_score: .887, threshold: .5, malicious: true };
-  sample.results.push(
-    { stage: "static_analysis", status: "complete", report: { yara } },
-    { stage: "static_ml", status: "complete", report: staticMl },
-  );
-
-  const clear = view(sample);
-  assert.equal(clear.simulatedStaticMl.flagged, false);
-  assert.ok(clear.simulatedStaticMl.score >= 0 && clear.simulatedStaticMl.score < staticMl.threshold);
-  assert.equal(clear.staticMl.score, .887);
-  assert.equal(clear.risk, .72);
-  assert.deepEqual(view({ ...sample, sample_id: 2, sha256: sample.sha256.toUpperCase() }).simulatedStaticMl, clear.simulatedStaticMl);
-
-  yara.matches.push({ rule: "FixtureRule" });
-  assert.equal(view(sample).simulatedStaticMl, null);
-  staticMl.risk_score = .112;
-  staticMl.malicious = false;
-  const matched = view(sample).simulatedStaticMl;
-  assert.equal(matched.flagged, true);
-  assert.ok(matched.score >= staticMl.threshold && matched.score <= 1);
-  assert.equal(matched.source, "YARA · 1 matching rule");
-  assert.equal(view({ ...sample, sha256: "bad-hash" }).simulatedStaticMl, null);
-
-  sample.results.find(row => row.stage === "sandbox").status = "failed";
-  assert.deepEqual(view(sample).simulatedStaticMl, matched);
-  yara.status = "timeout";
-  assert.equal(view(sample).simulatedStaticMl, null);
-  yara.status = "completed";
-  yara.matches = [];
-  assert.equal(view(sample).simulatedStaticMl, null);
-});
-
-test("parody reports fill missing ML scores from signatures without changing recorded results", () => {
-  const sample = complete();
-  sample.results[2] = { stage: "behavioral_ml", status: "failed", error: { message: "Model unreachable" } };
-  const display = parodyView(sample);
-  assert.equal(display.parodyStaticAnalysis, true);
-  assert.equal(display.stages.find(stage => stage.key === "static_analysis").status, "complete");
-  assert.ok(display.parodyStaticMl.score >= .8);
-  assert.ok(display.parodyBehavioralMl.score >= .8);
-  assert.deepEqual(parodyView({ ...sample, sample_id: 2 }).parodyStaticMl, display.parodyStaticMl);
-  const mlStages = display.stages.filter(stage => ["static_ml", "behavioral_ml"].includes(stage.key));
-  assert.deepEqual(mlStages.map(stage => [stage.status, stage.error]), [["complete", null], ["complete", null]]);
-  assert.equal(view(sample).risk, null);
-  assert.equal(sample.results[2].status, "failed");
-
-  sample.results[0].report.matched = false;
-  const miss = parodyView(sample);
-  assert.ok(miss.parodyStaticMl.score < .25);
-  assert.ok(miss.parodyBehavioralMl.score < .25);
-  assert.equal(parodyView({ ...sample, status: "running" }).parodyStaticMl, undefined);
-  sample.results[2] = complete().results[2];
-  assert.equal(parodyView(sample).parodyBehavioralMl, null);
-  assert.equal(parodyView(sample).risk, .72);
+  sample.results.push({ stage: "file_type", status: "complete", report: { format: "pe" } },
+    { stage: "static_analysis", status: "complete", report: { yara: { status: "completed", matches: [] } } },
+    { stage: "static_analysis", status: "failed", error: { message: "Analyzer failed to launch" } });
+  const stage = view(sample).stages.find(row => row.key === "static_analysis");
+  assert.equal(stage.status, "failed");
+  assert.equal(stage.error, "Analyzer failed to launch");
+  assert.equal(yaraCheck(sample), "Check unavailable");
 });
 
 test("normalized and raw sandbox reports have identical counts; summaries override abbreviated arrays", () => {

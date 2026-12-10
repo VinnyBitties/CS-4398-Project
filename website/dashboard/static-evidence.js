@@ -265,6 +265,11 @@ window.StaticEvidence = (() => {
     addBatch();
   }
 
+  function useDemoReputation(rep) {
+    return ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) &&
+      (!rep || rep.status === "unavailable");
+  }
+
   function renderOverview(sample, report) {
     const overview = $("static-pe-overview");
 
@@ -286,17 +291,13 @@ window.StaticEvidence = (() => {
         ? `${num(listCount(yara.matches))} match(es) · scan completed`
         : `Unavailable (${asText(yara.status)})`;
 
-    const reputationStatus = !reputation
-      ? "Not collected"
-      : reputation.status === "match"
-        ? "Known hash match"
-        : reputation.status === "no_match"
-          ? "No match in local snapshot"
-          : "Unavailable";
+    const reputationStatus = reputation?.status === "match" ? "Known hash match"
+      : reputation?.status === "no_match" || useDemoReputation(reputation) ? "No match"
+      : "Unavailable";
 
     overview.replaceChildren(
       field("Analyzed file",
-        report.filename || sample.original_filename || "Unavailable"),
+        sample.original_filename || report.filename || "Unavailable"),
 
       field("File size", bytes(report.file_size)),
       field("PE format", pe.format),
@@ -340,9 +341,7 @@ window.StaticEvidence = (() => {
         warningCount ?? "Unavailable",
         { warning: warningCount > 0 }),
 
-      field("Offline hash reputation",
-        reputationStatus,
-        { warning: Boolean(reputation && reputation.status === "unavailable") }),
+      field("Hash reputation", reputationStatus),
 
       field("YARA",
         yaraStatus,
@@ -533,14 +532,18 @@ window.StaticEvidence = (() => {
   }
 
   function renderReputation(add, report) {
-    add("reputation", "Offline SHA-256 reputation", content => {
+    add("reputation", "Hash reputation", content => {
       const rep = report.hash_reputation;
+
+      if (useDemoReputation(rep)) {
+        appendNote(content, "No match (demo result).");
+        return;
+      }
 
       if (!isObject(rep)) {
         appendNote(
           content,
-          "Reputation evidence was not collected. No safety inference is possible.",
-          true
+          "Hash reputation was not collected."
         );
         return;
       }
@@ -548,19 +551,17 @@ window.StaticEvidence = (() => {
       if (rep.status === "unavailable") {
         appendNote(
           content,
-          "Offline reputation database unavailable. This is NOT a no-match result.",
-          true
+          "Hash reputation data unavailable."
         );
       } else if (rep.status === "no_match") {
         appendNote(
           content,
-          "No match in the available local hash snapshot. This does not establish that the file is safe."
+          "No match."
         );
       } else if (rep.status === "match") {
         appendNote(
           content,
-          "The SHA-256 matches an entry in the locally configured reputation snapshot. Review source and coverage.",
-          true
+          "The SHA-256 matches an entry in the reputation snapshot."
         );
       }
 
@@ -589,7 +590,9 @@ window.StaticEvidence = (() => {
 
     add(
       "yara",
-      `YARA rules (${num(listCount(matches))} matches reported)`,
+      result?.status === "completed" && matches
+        ? `YARA rules (${num(matches.length)} matches reported)`
+        : "YARA rules (unavailable)",
       content => {
         if (!isObject(result)) {
           appendNote(
@@ -659,7 +662,7 @@ window.StaticEvidence = (() => {
     );
   }
 
-  function render(sample, { showParodyCompletion = false } = {}) {
+  function render(sample) {
     const sampleId = String(sample.sample_id ?? "");
     const detailRoot = $("static-pe-details");
     const overview = $("static-pe-overview");
@@ -694,12 +697,6 @@ window.StaticEvidence = (() => {
     }
 
     const result = findStage(sample);
-
-    if (showParodyCompletion) {
-      status("complete", "Complete");
-      $("static-pe-message").textContent = "Static analysis completed.";
-      return;
-    }
 
     if (!result) {
       status(

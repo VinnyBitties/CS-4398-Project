@@ -71,3 +71,16 @@ test("a file that is not a PE fails static_analysis with the analyzer's reason",
   assert.equal(result.error.code, "NONZERO_EXIT");
   assert.equal(result.error.details.analyzer_error.error, "PEFormatError");
 });
+
+test("full PE string evidence can exceed the original 10 MiB capture", { skip }, async () => {
+  const { runAnalyzer } = require("../src/analyzer/runAnalyzer");
+  const largeFile = path.join(tmp, "large-overlay.exe");
+  fs.copyFileSync(fixturePath, largeFile);
+  fs.appendFileSync(largeFile, Buffer.alloc(11 * 1024 * 1024, "A"));
+  try {
+    const report = await runAnalyzer(largeFile);
+    assert.ok(report.strings.sample.some(value => value.length >= 11 * 1024 * 1024));
+  } finally {
+    fs.unlinkSync(largeFile);
+  }
+});

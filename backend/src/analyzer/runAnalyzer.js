@@ -25,13 +25,14 @@ const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const config = require("../config");
 
-const MAX_CAPTURED_BYTES = 10 * 1024 * 1024; // bound stdout/stderr capture
+// Full string evidence from an admitted 25 MiB upload can exceed 10 MiB.
+const MAX_REPORT_BYTES = 64 * 1024 * 1024;
 
 class AnalyzerError extends Error {
   constructor(message, code, details) {
     super(message);
     this.name = "AnalyzerError";
-    this.code = code; // 'LAUNCH_FAILED' | 'TIMEOUT' | 'NONZERO_EXIT' | 'BAD_JSON' | 'UNSUPPORTED_SCHEMA' | 'INPUT_NOT_FOUND'
+    this.code = code;
     this.details = details;
   }
 }
@@ -65,7 +66,8 @@ function runAnalyzer(inputFilePath) {
       windowsHide: true,
     });
 
-    let stdout = "";
+    const chunks = [];
+    let reportBytes = 0;
     let stderr = "";
     let settled = false;
     let timedOut = false;
@@ -84,10 +86,18 @@ function runAnalyzer(inputFilePath) {
     }
 
     child.stdout.on("data", (chunk) => {
-      if (stdout.length < MAX_CAPTURED_BYTES) stdout += chunk.toString("utf8");
+      if (settled) return;
+      reportBytes += chunk.length;
+      if (reportBytes > MAX_REPORT_BYTES) {
+        child.kill("SIGKILL");
+        finish(new AnalyzerError("Static evidence exceeded the 64 MiB report limit", "OUTPUT_LIMIT"));
+        return;
+      }
+      chunks.push(chunk);
     });
+    child.stderr.setEncoding("utf8");
     child.stderr.on("data", (chunk) => {
-      if (stderr.length < MAX_CAPTURED_BYTES) stderr += chunk.toString("utf8");
+      if (stderr.length < 4000) stderr += chunk.slice(0, 4000 - stderr.length);
     });
 
     child.on("error", (err) => {
@@ -96,6 +106,7 @@ function runAnalyzer(inputFilePath) {
     });
 
     child.on("close", (exitCode, signal) => {
+      if (settled) return;
       if (timedOut) {
         finish(
           new AnalyzerError("Analyzer timed out", "TIMEOUT", {
@@ -136,6 +147,7 @@ function runAnalyzer(inputFilePath) {
       }
 
       let report;
+      const stdout = Buffer.concat(chunks, reportBytes).toString("utf8");
       try {
         report = JSON.parse(stdout);
       } catch (parseErr) {
@@ -148,12 +160,12 @@ function runAnalyzer(inputFilePath) {
         return;
       }
 
-      if (!config.supportedSchemaVersions.includes(report.schema_version)) {
+      if (!config.supportedSchemaVersions.includes(report?.schema_version)) {
         finish(
           new AnalyzerError(
-            `Unsupported analyzer schema_version: ${report.schema_version}`,
+            `Unsupported analyzer schema_version: ${report?.schema_version}`,
             "UNSUPPORTED_SCHEMA",
-            { received: report.schema_version, supported: config.supportedSchemaVersions }
+            { received: report?.schema_version, supported: config.supportedSchemaVersions }
           )
         );
         return;

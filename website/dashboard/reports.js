@@ -190,11 +190,11 @@
   }
 
   function render(sample) {
-    const vm = ReportsData.parodyView(sample);
+    const vm = ReportsData.view(sample);
     $("scan-content").hidden = false;
 
     text("sample-label",
-      `${vm.parody ? "PARODY " : ""}SCAN ${sample.sample_id} · ${sample.submission_type === "link" ? "LINK" : "FILE"}`);
+      `SCAN ${sample.sample_id} · ${sample.submission_type === "link" ? "LINK" : "FILE"}`);
     text("sample-name", vm.name);
     text("sample-date", `Submitted ${date(sample.created_at)}`);
     text("sample-hash", sample.sha256 || "Unavailable");
@@ -218,23 +218,11 @@
     $("yara-check").hidden = yara === null;
     text("yara-check", yara ? `YARA · ${yara}` : "");
 
-    StaticEvidence.render(sample, { showParodyCompletion: vm.parodyStaticAnalysis });
+    StaticEvidence.render(sample);
 
     const staticMl = vm.staticMl;
-    const simulation = vm.simulatedStaticMl;
     const staticStatus = $("static-ml-status");
-    const staticDisplay = simulation ?? vm.parodyStaticMl;
-    text("static-ml-category", staticDisplay ? "STATIC ANALYSIS" : "STATIC MACHINE LEARNING");
-    text("static-ml-heading", staticDisplay ? "Static score" : "Static ML score");
-    if (vm.parodyStaticMl) {
-      badge(staticStatus, "advisory", "Advisory");
-      text("static-ml-score", `${percent(vm.parodyStaticMl.score)}%`);
-      text("static-ml-source", vm.parodyStaticMl.source);
-    } else if (simulation) {
-      badge(staticStatus, "advisory", "Advisory");
-      text("static-ml-score", `${percent(simulation.score)}% · ${ReportsData.thresholdLabel(simulation.flagged)}`);
-      text("static-ml-source", simulation.source);
-    } else if (!staticMl) {
+    if (!staticMl) {
       badge(staticStatus, "not_run", "Unavailable");
       text("static-ml-score", "No static ML result was returned.");
       text("static-ml-source", "The model may be missing or its analysis stage may not have completed.");
@@ -300,33 +288,26 @@
       return li;
     }));
 
-    const behavioralDisplay = vm.parodyBehavioralMl;
-    const risk = behavioralDisplay?.score ?? vm.risk;
-    const score = risk === null ? null : percent(risk);
-    const decision = behavioralDisplay?.source ?? (vm.behavioralFlagged === null ? null : vm.behavioralFlagged ? "Flagged activity" : "Below cutoff");
-    const riskHeading = behavioralDisplay ? "Behavioral score" : "Behavioral ML score";
-    text("risk-heading", riskHeading);
+    const score = vm.risk === null ? null : percent(vm.risk);
+    const decision = vm.behavioralFlagged === null ? null : vm.behavioralFlagged ? "Flagged activity" : "Below cutoff";
     text("risk-value", score === null ? "—" : score);
     text("risk-scale", score === null ? "Unavailable" : "out of 100");
 
     $("risk-gauge").setAttribute(
       "aria-label",
       score === null ? "Behavioral ML score unavailable"
-        : `${riskHeading} ${score} out of 100. ${decision || vm.level}.`
+        : `Behavioral ML score ${score} out of 100. ${decision || vm.level}.`
     );
     $("gauge-fill").setAttribute("stroke-dasharray", `${score ?? 0} 100`);
-    const advisory = Boolean(behavioralDisplay) || vm.behavioralAdvisory;
-    $("gauge-fill").dataset.level = advisory ? "advisory" : vm.level;
+    $("gauge-fill").dataset.level = vm.behavioralAdvisory ? "advisory" : vm.level;
 
-    badge($("risk-level"), advisory ? "advisory" : vm.behavioralFlagged ? "medium" : vm.level,
+    badge($("risk-level"), vm.behavioralAdvisory ? "advisory" : vm.behavioralFlagged ? "medium" : vm.level,
       decision || vm.level.charAt(0).toUpperCase() + vm.level.slice(1));
 
-    text("risk-source", behavioralDisplay ? "Signature-based score" : score === null
+    text("risk-source", score === null
       ? vm.behavioralUnavailableReason || "No usable behavioral verdict"
       : vm.behavioralAdvisory ? `${vm.source} · Advisory score` : `Source: ${vm.source}`);
 
-    $("risk-threshold").hidden = Boolean(behavioralDisplay);
-    $("risk-note").hidden = Boolean(behavioralDisplay);
     text("risk-threshold", vm.threshold === null
       ? "Decision threshold unavailable"
       : `Decision threshold: ${percent(vm.threshold)} / 100`);

@@ -202,7 +202,7 @@
 				</div>
 				<div class="scan-again-container">
 					<button id="scan-again" onclick="resetScan()">Scan another</button>
-					<a id="view-results" hidden>View results →</a>
+					<a id="view-results" hidden>View report and evidence →</a>
 				</div>
 			</div>
 		</div>
@@ -448,12 +448,12 @@
 	}
 
 	// Render each result as a labeled row so findings and model scores stay readable.
-	function summarize(sample, vm) {
+	function summarize(sample) {
 		const find = (name) => sample.results.find((r) => r.stage === name && r.status === "complete");
 		const summary = document.createElement("section");
 		summary.className = "scan-summary-card";
 		const heading = document.createElement("h3");
-		heading.textContent = vm.parody ? "Parody scan summary" : "Scan summary";
+		heading.textContent = "Scan summary";
 		summary.append(heading);
 		const list = document.createElement("dl");
 		list.className = "scan-summary-list";
@@ -473,12 +473,13 @@
 
 		const verdict = sample.verdict?.level;
 		if (verdict) addRow("Overall verdict", verdict.charAt(0).toUpperCase() + verdict.slice(1));
-		if (sample.signature_match === true) {
-			const sig = find("signature");
-			const match = sig && sig.report && sig.report.match;
-			addRow("Known malicious", "Signature matched" + (match && match.name ? " (" + match.name + ")" : "."));
-		} else if (sample.signature_match === false) {
+		const { signatureMatch, signatureName } = ReportsData.view(sample);
+		if (signatureMatch === true) {
+			addRow("Known malicious", "Signature matched" + (signatureName ? " (" + signatureName + ")" : "."));
+		} else if (signatureMatch === false) {
 			addRow("Signature", "No known signature matched.");
+		} else {
+			addRow("Signature", "Signature result unavailable.");
 		}
 		for (const reason of ReportsData.verdictEvidence(sample)) {
 			if (reason.stage !== "content_analysis") addRow(reason.label, reason.summary);
@@ -519,29 +520,23 @@
 			addRow(["medium", "high"].includes(content.report.risk_level) ? "Suspicious findings" : "Static findings", detail);
 		}
 		const staticMl = sample.results.findLast((r) => r.stage === "static_ml");
-		const result = staticMl?.status === "complete" ? staticMl.report : null;
-		if (result || vm.parodyStaticMl) {
-			if (vm.parodyStaticMl || typeof result.risk_score === "number") {
-				const simulation = vm.simulatedStaticMl;
-				const displayed = simulation ?? vm.parodyStaticMl;
+		if (staticMl?.status === "complete" && staticMl.report) {
+			const result = staticMl.report;
+			if (typeof result.risk_score === "number") {
 				const detail = document.createElement("div");
 				const score = document.createElement("strong");
 				score.className = "scan-score-value";
-				const pdf = result?.modality === "pdf";
-				const script = result?.modality === "script";
-				const percentage = ((displayed?.score ?? result.risk_score) * 100).toFixed(1) + "%";
-				if (vm.parodyStaticMl) score.textContent = percentage;
-				else score.textContent = simulation
-					? percentage + " · " + ReportsData.thresholdLabel(simulation.flagged)
-					: percentage + " · Advisory · " + ReportsData.thresholdLabel(result.malicious);
+				const pdf = result.modality === "pdf";
+				const script = result.modality === "script";
+				score.textContent = (result.risk_score * 100).toFixed(1) + "% · Advisory · " + ReportsData.thresholdLabel(result.malicious);
 				detail.append(score);
-				const source = pdf ? "EMBER2024 PDF features" : script ? "Static script findings" : result?.modality === "pe" ? "PE static analysis" : "non-PE content analysis";
+				const source = pdf ? "EMBER2024 PDF features" : script ? "Static script findings" : result.modality === "pe" ? "PE static analysis" : "non-PE content analysis";
 				const metadata = document.createElement("span");
 				metadata.className = "scan-summary-meta";
-				metadata.textContent = displayed?.source ?? ("Source: " + source + " · threshold " + (typeof result.threshold === "number" ? (result.threshold * 100).toFixed(pdf ? 1 : 0) + "%" : "unavailable") + (result.feature_schema_version ? " · schema " + result.feature_schema_version : ""));
+				metadata.textContent = "Source: " + source + " · threshold " + (typeof result.threshold === "number" ? (result.threshold * 100).toFixed(pdf ? 1 : 0) + "%" : "unavailable") + (result.feature_schema_version ? " · schema " + result.feature_schema_version : "");
 				detail.append(metadata);
-				addRow(displayed ? "Static score" : "Static ML score", detail, "scan-ml-row");
-				const publisher = ReportsData.publisherSignature(result?.authenticode);
+				addRow("Static ML score", detail, "scan-ml-row");
+				const publisher = ReportsData.publisherSignature(result.authenticode);
 				if (publisher) addRow("Publisher signature", publisher);
 			} else if (["script_model_not_configured", "plain_text_rules_only"].includes(result.reason)) {
 				addRow("Static ML score", "Rule-based analysis only.");
@@ -550,10 +545,7 @@
 			}
 		}
 		const ml = find("behavioral_ml");
-		if (vm.parodyBehavioralMl) {
-			const { score, source } = vm.parodyBehavioralMl;
-			addRow("Behavioral score", (score * 100).toFixed(1) + "/100 · " + source);
-		} else if (ml?.report?.reason === "pdf_behavioral_model_unvalidated") {
+		if (ml?.report?.reason === "pdf_behavioral_model_unvalidated") {
 			addRow("Behavioral risk", "PDF behavioral scoring needs a validated model.");
 		} else if (ml?.report?.reason === "not_runnable_in_windows_sandbox") {
 			addRow("Behavioral score", "Not run: the Windows sandbox can't run this file type.");
@@ -573,16 +565,6 @@
 		clearTimeout(pollTimer);
 		scanning = false;
 		stopSignal();
-		const vm = sample && ReportsData.parodyView(sample);
-		if (vm?.parody) {
-			const completedSteps = [STAGE_STEPS.static_ml, STAGE_STEPS.behavioral_ml];
-			if (vm.parodyStaticAnalysis) completedSteps.push(STAGE_STEPS.static_analysis);
-			for (const step of completedSteps) {
-				if (stepShown[step - 1] === "complete") continue;
-				endStep(step);
-				setStepLabel(step, "complete", "Complete");
-			}
-		}
 		// Stages that never ran (planned, or turned off on the server).
 		for (let step = 1; step <= coins.length; step++) {
 			if (stepShown[step - 1] === "waiting" || stepShown[step - 1] === "running") {
@@ -598,7 +580,7 @@
 			status.textContent = errorText;
 			scanMessage.append(status);
 		}
-		if (vm) scanMessage.append(summarize(sample, vm));
+		if (sample) scanMessage.append(summarize(sample));
 		scanAgain.style.display = "inline-block";
 	}
 

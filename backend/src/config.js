@@ -26,6 +26,15 @@ function defaultPython() {
   return fs.existsSync(RUNTIME_PYTHON) ? RUNTIME_PYTHON : "python3";
 }
 
+function configuredPython(value) {
+  if (!value) return defaultPython();
+  // Older local .env files explicitly select the Unix layout of our managed venv.
+  if (process.platform === "win32" &&
+      resolveFromRoot(value) === resolveFromRoot("../ML/.venv-runtime/bin/python") &&
+      !fs.existsSync(resolveFromRoot(value))) return RUNTIME_PYTHON;
+  return value;
+}
+
 // "true" unless explicitly turned off with 0/false/no/off.
 function envFlag(value, fallback) {
   const v = (value || "").trim().toLowerCase();
@@ -66,7 +75,7 @@ function resolveSandboxUrl(raw) {
 
 const config = {
   port: parseInt(process.env.PORT || "3000", 10),
-  pythonPath: process.env.PYTHON_PATH || defaultPython(),
+  pythonPath: configuredPython(process.env.PYTHON_PATH),
   // The team's real static analyzer. Set ANALYZER_SCRIPT_PATH to
   // ./scripts/mock_analyze.py only for offline testing.
   analyzerScriptPath: resolveFromRoot(
