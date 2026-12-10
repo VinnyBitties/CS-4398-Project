@@ -1,8 +1,27 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { view } = require("../../website/dashboard/reports-data");
+const { view, verdictEvidence, yaraCheck } = require("../../website/dashboard/reports-data");
 const { complete, raw } = require("./dashboard/fixtures");
+
+test("verdict evidence gives hash matches and YARA findings distinct labels", () => {
+  const sample = complete();
+  const staticAnalysis = { stage: "static_analysis", status: "complete", report: {} };
+  sample.results.push(staticAnalysis, { stage: "file_type", status: "complete", report: { format: "pe" } });
+  sample.verdict = { level: "malicious", reasons: [
+    { stage: "signature", level: "malicious", summary: "Catalog match" },
+    { stage: "static_analysis", level: "malicious", summary: "Hash reputation match" },
+    { stage: "static_analysis", level: "suspicious", summary: "YARA rule match: FixtureRule" },
+    { stage: "behavioral_ml", level: "malicious", summary: "Behavioral classifier alert" },
+  ] };
+  assert.deepEqual(verdictEvidence(sample).map(reason => reason.label), ["Known malicious", "Suspicious", "Classifier alert"]);
+  assert.equal(yaraCheck({ ...sample, status: "running" }), null);
+  assert.equal(yaraCheck(sample), "Check unavailable");
+  staticAnalysis.report.yara = { status: "completed", matches: [] };
+  assert.equal(yaraCheck(sample), "No matches");
+  staticAnalysis.report.yara.matches.push({ rule: "FixtureRule" });
+  assert.equal(yaraCheck(sample), null);
+});
 
 test("normalized and raw sandbox reports have identical counts; summaries override abbreviated arrays", () => {
   const normalized = view(complete());

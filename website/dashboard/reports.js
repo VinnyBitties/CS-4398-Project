@@ -36,6 +36,10 @@
   };
 
   const percent = value => Number((value * 100).toFixed(1));
+  const staticModelSources = new Map([
+    ["pdf", ["PDF", "EMBER2024 PDF features"]], ["script", ["script", "Static script findings"]],
+    ["pe", ["PE", "PE static analysis"]], ["content", ["content", "Non-PE content analysis"]],
+  ]);
   const PAGE_SIZE = 20;
   let page = 1, selected = null, historyRows = [], total = 0;
   let historyRequest = 0, detailRequest = 0;
@@ -201,6 +205,18 @@
       const verdictColors = { malicious: "critical", suspicious: "medium", clean: "complete" };
       badge($("verdict-level"), verdictColors[verdict] || "unavailable", verdict.charAt(0).toUpperCase() + verdict.slice(1));
     }
+    const reasons = ReportsData.verdictEvidence(sample);
+    $("verdict-evidence").hidden = reasons.length === 0;
+    $("verdict-evidence").replaceChildren(...reasons.map(reason => {
+      const item = element("li");
+      const label = element("span");
+      badge(label, reason.color, reason.label);
+      item.append(label, document.createTextNode(` ${reason.summary}`));
+      return item;
+    }));
+    const yara = ReportsData.yaraCheck(sample);
+    $("yara-check").hidden = yara === null;
+    text("yara-check", yara ? `YARA · ${yara}` : "");
 
     // NEW: render the complete stored static PE evidence.
     StaticEvidence.render(sample);
@@ -215,21 +231,17 @@
       badge(staticStatus, "not_run", "Unavailable");
       text("static-ml-score", "Static ML scoring is unavailable.");
       text("static-ml-source", staticMl.reason || "No compatible model was configured.");
-    } else if (staticMl.modality === "pdf" || staticMl.modality === "script") {
-      badge(staticStatus, "advisory", "Advisory");
-      const pdf = staticMl.modality === "pdf";
-      const decision = staticMl.malicious ? "At or above threshold" : "Below threshold";
-      text("static-ml-score", `${percent(staticMl.score)}% ${pdf ? "PDF" : "script"} model score · ${decision}`);
-      const source = pdf ? "EMBER2024 PDF features" : "Static script findings";
-      text("static-ml-source", staticMl.threshold === null ? source : `${source} · threshold ${percent(staticMl.threshold)}%`);
     } else {
-      const level = staticMl.riskLevel || "unknown risk";
-      const decision = staticMl.malicious === true ? "flagged" : "not flagged";
-      badge(staticStatus, staticMl.malicious === true ? level : "complete", decision);
-      text("static-ml-score", `${percent(staticMl.score)}% · ${decision} (${level})`);
-      const source = staticMl.modality === "pe" ? "PE static analysis" : "non-PE content analysis";
-      text("static-ml-source", `Source: ${source} · threshold ${percent(staticMl.threshold ?? 0.5)}% · schema ${staticMl.schema || "unavailable"}`);
+      badge(staticStatus, "advisory", "Advisory");
+      const [modelType, source] = staticModelSources.get(staticMl.modality) || ["static", "Static analysis"];
+      const decision = ReportsData.thresholdLabel(staticMl.malicious);
+      text("static-ml-score", `${percent(staticMl.score)}% ${modelType} model score · ${decision}`);
+      const threshold = staticMl.threshold === null ? "" : ` · threshold ${percent(staticMl.threshold)}%`;
+      const schema = staticMl.schema ? ` · schema ${staticMl.schema}` : "";
+      text("static-ml-source", `${source}${threshold}${schema}`);
     }
+    $("static-ml-signature").hidden = !staticMl?.publisherSignature;
+    text("static-ml-signature", staticMl?.publisherSignature || "");
 
     const llm = vm.llm;
     const llmStage = vm.stages.find(stage => stage.key === "llm");
@@ -253,7 +265,7 @@
 
     $("signature-alert").hidden = vm.signatureMatch !== true;
     text("signature-alert",
-      `Known signature matched${vm.signatureName ? ` (${vm.signatureName})` : ""}.`);
+      `Known malicious match${vm.signatureName ? ` (${vm.signatureName})` : ""}.`);
     $("synthetic-notice").hidden = !vm.synthetic;
     const learning = sample.signature_learning;
     const learningLabels = {
@@ -287,9 +299,9 @@
         : `Behavioral ML score ${score} out of 100. ${decision || vm.level}.`
     );
     $("gauge-fill").setAttribute("stroke-dasharray", `${score ?? 0} 100`);
-    $("gauge-fill").dataset.level = vm.level;
+    $("gauge-fill").dataset.level = vm.behavioralAdvisory ? "advisory" : vm.level;
 
-    badge($("risk-level"), vm.behavioralFlagged ? "medium" : vm.level,
+    badge($("risk-level"), vm.behavioralAdvisory ? "advisory" : vm.behavioralFlagged ? "medium" : vm.level,
       decision || vm.level.charAt(0).toUpperCase() + vm.level.slice(1));
 
     text("risk-source", score === null

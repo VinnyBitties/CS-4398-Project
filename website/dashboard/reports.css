@@ -28,6 +28,10 @@ button:focus-visible,a:focus-visible,summary:focus-visible { outline:3px solid #
 .pagination { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px; border-top:1px solid var(--line); padding-top:16px; }
 .scan-dashboard,#scan-content { min-width:0; } #scan-content { display:grid; gap:18px; }
 .scan-header h2 { font-size:25px; overflow-wrap:anywhere; margin:6px 0; }
+.scan-header .signature-alert, .scan-header #yara-check { margin-top:8px; }
+.verdict-evidence { display:grid; gap:6px; list-style:none; padding:0; margin:8px 0; }
+.verdict-evidence li { overflow-wrap:anywhere; }
+.verdict-evidence .badge { margin-right:6px; }
 .scan-header details { margin-top:16px; font-size:12px; } code { overflow-wrap:anywhere; display:block; padding-top:10px; }
 .notice { background:#fff4d6; border:1px solid #e3cf8f; padding:14px 18px; border-radius:10px; margin-bottom:12px; font-size:13px; overflow-wrap:anywhere; }
 #scan-content .notice { margin-bottom:0; } .signature-alert { background:#ffe8e2; border-color:#e5a298; color:#8c3026; }

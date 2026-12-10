@@ -87,6 +87,7 @@
 	<link rel="stylesheet" href="../retro.css">
 	<link rel="stylesheet" href="../retro-pages.css">
 	<script src="../retro-loading.js" defer></script>
+	<script src="reports-data.js" defer></script>
 </head>
 <body class="home-page">
 	
@@ -471,10 +472,15 @@
 		if (sample.signature_match === true) {
 			const sig = find("signature");
 			const match = sig && sig.report && sig.report.match;
-			addRow("Signature", "Known malicious signature matched" + (match && match.name ? " (" + match.name + ")" : "."));
+			addRow("Known malicious", "Signature matched" + (match && match.name ? " (" + match.name + ")" : "."));
 		} else if (sample.signature_match === false) {
 			addRow("Signature", "No known signature matched.");
 		}
+		for (const reason of ReportsData.verdictEvidence(sample)) {
+			if (reason.stage !== "content_analysis") addRow(reason.label, reason.summary);
+		}
+		const yara = ReportsData.yaraCheck(sample);
+		if (yara) addRow("YARA", yara);
 		const fileType = find("file_type");
 		if (fileType && fileType.report) {
 			const ft = fileType.report;
@@ -506,10 +512,10 @@
 				none.textContent = " · No suspicious findings reported.";
 				detail.append(none);
 			}
-			addRow("Static findings", detail);
+			addRow(["medium", "high"].includes(content.report.risk_level) ? "Suspicious findings" : "Static findings", detail);
 		}
-		const staticMl = find("static_ml");
-		if (staticMl && staticMl.report) {
+		const staticMl = sample.results.findLast((r) => r.stage === "static_ml");
+		if (staticMl?.status === "complete" && staticMl.report) {
 			const result = staticMl.report;
 			if (typeof result.risk_score === "number") {
 				const detail = document.createElement("div");
@@ -517,10 +523,7 @@
 				score.className = "scan-score-value";
 				const pdf = result.modality === "pdf";
 				const script = result.modality === "script";
-				const advisory = pdf ? "Advisory PDF score" : script ? "Advisory script score" : null;
-				const decision = advisory ? advisory + " · " + (result.malicious ? "At or above threshold" : "Below threshold") :
-					(result.malicious === true ? "Flagged" : "Not flagged") + (result.risk_level ? " (" + result.risk_level + ")" : "");
-				score.textContent = (result.risk_score * 100).toFixed(1) + "% · " + decision;
+				score.textContent = (result.risk_score * 100).toFixed(1) + "% · Advisory · " + ReportsData.thresholdLabel(result.malicious);
 				detail.append(score);
 				const source = pdf ? "EMBER2024 PDF features" : script ? "Static script findings" : result.modality === "pe" ? "PE static analysis" : "non-PE content analysis";
 				const metadata = document.createElement("span");
@@ -528,8 +531,10 @@
 				metadata.textContent = "Source: " + source + " · threshold " + (typeof result.threshold === "number" ? (result.threshold * 100).toFixed(pdf ? 1 : 0) + "%" : "unavailable") + (result.feature_schema_version ? " · schema " + result.feature_schema_version : "");
 				detail.append(metadata);
 				addRow("Static ML score", detail, "scan-ml-row");
+				const publisher = ReportsData.publisherSignature(result.authenticode);
+				if (publisher) addRow("Publisher signature", publisher);
 			} else if (["script_model_not_configured", "plain_text_rules_only"].includes(result.reason)) {
-				addRow("Static ML score", "Rule-based analysis only. See Static findings.");
+				addRow("Static ML score", "Rule-based analysis only.");
 			} else {
 				addRow("Static ML score", "Unavailable" + (result.reason ? ": " + result.reason : ""));
 			}

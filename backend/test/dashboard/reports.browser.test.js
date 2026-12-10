@@ -76,7 +76,10 @@ test("scan charts, safe evidence, signature alert, pagination, refresh, URL sele
 });
 test("a malicious signature verdict stays distinct from an advisory behavioral score", async t => {
   const sample = complete();
-  sample.verdict = { level: "malicious" };
+  sample.verdict = { level: "malicious", reasons: [
+    { stage: "signature", level: "malicious", summary: "Catalog match" },
+    { stage: "content_analysis", level: "suspicious", summary: "High-severity script finding" },
+  ] };
   sample.results.push(
     { stage: "file_type", status: "complete", report: { format: "shell" } },
     { stage: "static_ml", status: "complete", report: { status: "unavailable", reason: "script_model_not_configured" } },
@@ -88,11 +91,36 @@ test("a malicious signature verdict stays distinct from an advisory behavioral s
   await page.goto(origin + "/dashboard/reports.html?sample_id=1");
   await page.waitForSelector("#overall-verdict:not([hidden])");
   assert.equal(await page.locator("#verdict-level").innerText(), "Malicious");
+  assert.match(await page.locator("#signature-alert").innerText(), /Known malicious match/);
+  assert.match(await page.locator("#verdict-evidence").innerText(), /Suspicious.*High-severity script finding/s);
   assert.equal(await page.locator("#risk-value").innerText(), "25.9");
   assert.equal(await page.locator("#risk-level").innerText(), "Flagged activity");
   assert.match(await page.locator("#risk-threshold").innerText(), /24\.2/);
   assert.match(await page.locator("#risk-source").innerText(), /Advisory score/);
   assert.match(await page.locator("#static-ml-source").innerText(), /static model for this script type is unavailable/);
+});
+
+test("a PE model alert shows its advisory score and the verified publisher separately", async t => {
+  const sample = complete();
+  sample.signature_match = false;
+  sample.results.find(row => row.stage === "signature").report = { matched: false };
+  sample.verdict = { level: "clean" };
+  sample.results.push(
+    { stage: "file_type", status: "complete", report: { format: "pe" } },
+    { stage: "static_analysis", status: "complete", report: { yara: { status: "completed", matches: [] } } },
+  );
+  sample.results.push({ stage: "static_ml", status: "complete", report: {
+    status: "scored", modality: "pe", risk_score: .6365687518, threshold: .5, malicious: true, risk_level: "high",
+    authenticode: { status: "verified", signer_name: "Microsoft Corporation", publisher_key: "microsoft corporation" },
+  } });
+  const { page } = await setup(t, { samples: [sample] });
+  await page.goto(origin + "/dashboard/reports.html?sample_id=1");
+  await page.waitForSelector("#overall-verdict:not([hidden])");
+  assert.equal(await page.locator("#verdict-level").innerText(), "Clean");
+  assert.equal(await page.locator("#static-ml-status").innerText(), "Advisory");
+  assert.match(await page.locator("#static-ml-score").innerText(), /63\.7% PE model score.*At or above threshold/);
+  assert.match(await page.locator("#static-ml-signature").innerText(), /Verified.*Microsoft Corporation/);
+  assert.match(await page.locator("#yara-check").innerText(), /YARA.*No matches/);
 });
 
 test("connection failure pauses polling, Retry resumes, and terminal scan stops polling", async t => {

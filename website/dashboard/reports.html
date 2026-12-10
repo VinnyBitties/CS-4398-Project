@@ -65,6 +65,9 @@
             </div>
             <h2 id="sample-name"></h2>
             <p id="overall-verdict" hidden><strong>Overall verdict</strong> <span id="verdict-level" class="badge"></span></p>
+            <div id="signature-alert" class="notice signature-alert" hidden></div>
+            <ul id="verdict-evidence" class="verdict-evidence" aria-label="Evidence behind the verdict" hidden></ul>
+            <p id="yara-check" class="muted" hidden></p>
             <p id="sample-date" class="muted"></p>
             <details>
               <summary>SHA-256 fingerprint</summary>
@@ -97,6 +100,7 @@
             </div>
             <p id="static-ml-score" role="status">Waiting for a scan.</p>
             <p id="static-ml-source" class="muted"></p>
+            <p id="static-ml-signature" class="muted" hidden></p>
           </section>
 
           <section class="panel llm-panel" aria-labelledby="llm-heading">
@@ -110,7 +114,6 @@
             <p id="llm-note" class="muted"></p>
           </section>
 
-          <div id="signature-alert" class="notice signature-alert" hidden></div>
           <div id="synthetic-notice" class="notice" hidden>Synthetic report — these events are simulated.</div>
           <section id="signature-learning" class="panel" hidden aria-labelledby="learning-heading">
             <h3 id="learning-heading">Learned signature status</h3>

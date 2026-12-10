@@ -52,6 +52,72 @@
     else if (!source.collection?.sample_process_guid) message = "Sandbox event totals may include background activity.";
     return { usable, message, source, counts: counts.map(item => usable ? item : { ...item, value: null, events: null }) };
   }
+  function publisherSignature(signature) {
+    if (!object(signature)) return null;
+    if (signature.status === "verified") {
+      const name = signature.signer_name || signature.publisher_key;
+      return typeof name === "string" && name ? `Verified · ${name}` : "Verified signature";
+    }
+    if (signature.status === "unsigned") return "Unsigned executable";
+    if (signature.status === "invalid") return "Signature verification failed";
+    return "Signature verification unavailable";
+  }
+
+  function verdictEvidence(sample) {
+    const reasons = sample.verdict?.reasons;
+    if (!Array.isArray(reasons)) return [];
+    const evidence = [];
+    for (const reason of reasons) {
+      if (!object(reason) || typeof reason.summary !== "string" || !reason.summary || reason.stage === "signature") continue;
+      if (reason.level === "malicious" && reason.stage === "static_analysis") {
+        evidence.push({ stage: reason.stage, label: "Known malicious", color: "critical", summary: reason.summary });
+      } else if (reason.level === "malicious" || reason.level === "suspicious") {
+        const label = reason.level === "malicious" ? "Classifier alert" : "Suspicious";
+        evidence.push({ stage: reason.stage, label, color: "medium", summary: reason.summary });
+      }
+    }
+    return evidence;
+  }
+
+  function yaraCheck(sample) {
+    const yara = report(sample, "static_analysis")?.yara;
+    const matchCount = yaraMatchCount(yara);
+    if (matchCount !== null) return matchCount === 0 ? "No matches" : null;
+    if (!yara && (active(sample) || report(sample, "file_type")?.format !== "pe")) return null;
+    return "Check unavailable";
+  }
+
+  function yaraMatchCount(yara) {
+    return yara?.status === "completed" && Array.isArray(yara.matches) ? yara.matches.length : null;
+  }
+
+  function staticMlResult(sample, detectedFormat = report(sample, "file_type")?.format) {
+    const result = report(sample, "static_ml");
+    const oldPdfScore = detectedFormat === "pdf" && result?.modality === "content";
+    const oldScriptScore = ["shell", "python", "text"].includes(detectedFormat) && result?.modality === "content";
+    const rulesOnly = oldScriptScore || ["script_model_not_configured", "plain_text_rules_only"].includes(result?.reason);
+    const rulesReason = result?.reason === "script_model_not_configured"
+      ? "Rule-based static analysis completed. A static model for this script type is unavailable."
+      : "Rule-based static analysis is available for this file type.";
+    return rulesOnly ? { status: "unavailable", score: null, reason: rulesReason } :
+      oldPdfScore ? { status: "unavailable", score: null, reason: "Rescan to get a PDF-specific model score." } : result ? {
+      status: result.status,
+      score: probability(result.risk_score) ? result.risk_score : null,
+      threshold: probability(result.threshold) ? result.threshold : null,
+      malicious: typeof result.malicious === "boolean" ? result.malicious : null,
+      modality: typeof result.modality === "string" ? result.modality : null,
+      publisherSignature: publisherSignature(result.authenticode),
+      schema: typeof result.feature_schema_version === "string" ? result.feature_schema_version : null,
+      reason: typeof result.reason === "string" ? result.reason : null,
+    } : null;
+  }
+
+  function thresholdLabel(flagged) {
+    if (flagged === true) return "At or above threshold";
+    if (flagged === false) return "Below threshold";
+    return "Threshold decision unavailable";
+  }
+
   function view(sample) {
     const telemetry = sandbox(sample);
     // An explicitly failed/empty sandbox must not make historical ML output look reliable.
@@ -68,28 +134,13 @@
     const signature = report(sample, "signature");
     const signatureMatch = signature ? (signature.matched ?? sample.signature_match) : null;
     const signatureName = signature && object(signature.match) && typeof signature.match.name === "string" ? signature.match.name : null;
-    const staticReport = report(sample, "static_ml");
-    const oldPdfScore = pdf && staticReport?.modality === "content";
-    const oldScriptScore = ["shell", "python", "text"].includes(detectedFormat) && staticReport?.modality === "content";
-    const rulesOnly = oldScriptScore || ["script_model_not_configured", "plain_text_rules_only"].includes(staticReport?.reason);
-    const rulesReason = staticReport?.reason === "script_model_not_configured"
-      ? "Rule-based static analysis completed. A static model for this script type is unavailable."
-      : "Rule-based static analysis is available for this file type.";
-    const staticMl = rulesOnly ? { status: "unavailable", score: null, reason: rulesReason } :
-      oldPdfScore ? { status: "unavailable", score: null, reason: "Rescan to get a PDF-specific model score." } : staticReport ? {
-      status: staticReport.status,
-      score: probability(staticReport.risk_score) ? staticReport.risk_score : null,
-      threshold: probability(staticReport.threshold) ? staticReport.threshold : null,
-      malicious: typeof staticReport.malicious === "boolean" ? staticReport.malicious : null,
-      riskLevel: typeof staticReport.risk_level === "string" ? staticReport.risk_level : null,
-      modality: typeof staticReport.modality === "string" ? staticReport.modality : null,
-      schema: typeof staticReport.feature_schema_version === "string" ? staticReport.feature_schema_version : null,
-      reason: typeof staticReport.reason === "string" ? staticReport.reason : null,
-    } : null;
+    const staticMl = staticMlResult(sample, detectedFormat);
     const llmReport = report(sample, "llm");
     const llm = llmReport ? {
       status: typeof llmReport.explanation_status === "string" ? llmReport.explanation_status : "not_generated",
       text: typeof llmReport.explanation === "string" && llmReport.explanation.trim() ? llmReport.explanation.trim() : null,
+      riskSummary: typeof llmReport.risk_summary === "string" && llmReport.risk_summary.trim() ? llmReport.risk_summary.trim() : null,
+      provider: ["openai", "groq"].includes(llmReport.explanation_provider) ? llmReport.explanation_provider : null,
       error: typeof llmReport.explanation_error === "string" ? llmReport.explanation_error : null,
     } : null;
     return {
@@ -117,7 +168,5 @@
       }),
     };
   }
-  return { STAGES, ACTIVITY, active, name, view };
+  return { STAGES, ACTIVITY, active, name, view, publisherSignature, verdictEvidence, yaraCheck, thresholdLabel };
 });
-      riskSummary: typeof llmReport.risk_summary === "string" && llmReport.risk_summary.trim() ? llmReport.risk_summary.trim() : null,
-      provider: ["openai", "groq"].includes(llmReport.explanation_provider) ? llmReport.explanation_provider : null,
