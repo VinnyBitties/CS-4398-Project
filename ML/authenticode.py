@@ -9,7 +9,7 @@ from typing import Any
 
 
 def publisher_key(subject: str) -> str | None:
-    """Extract a normalized organization from osslsigncode's slash subject."""
+    """Extract a normalized organization from osslsigncode's certificate subject."""
     if not isinstance(subject, str):
         return None
     match = re.search(r"(?:^|/)O=([^/]+)", subject, flags=re.IGNORECASE)
@@ -26,10 +26,17 @@ def publisher_key(subject: str) -> str | None:
 
 
 def verify_authenticode(path: str | None) -> dict[str, Any]:
-    """Verify a PE signature if osslsigncode is installed; never infer trust from presence alone."""
+    """Verify the file signature using Windows trust or an explicitly selected verifier."""
     if not path:
         return {"status": "unavailable", "reason": "sample_path_missing"}
     command = os.environ.get("OSSLSIGNCODE_PATH", "osslsigncode")
+    if os.name == "nt" and command == "osslsigncode":
+        from windows_authenticode import verify_windows_signature
+
+        try:
+            return verify_windows_signature(os.path.abspath(path))
+        except (OSError, AttributeError):
+            return {"status": "unavailable", "reason": "verification_failed_to_run"}
     executable = shutil.which(command) if not os.path.isabs(command) else command
     if not executable or not os.path.isfile(executable):
         return {"status": "unavailable", "reason": "verifier_not_found"}

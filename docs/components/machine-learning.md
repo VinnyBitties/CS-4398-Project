@@ -273,15 +273,14 @@ The uploaded `Claude Setup.exe` has SHA-256
 `f48c7eed24d9708b49a78fa23a68210fd787a3c97a791ed4a83b6f81bb853889` and a
 valid Authenticode signature for Anthropic, PBC. The PE model now uses schema
 `pe-static-v2`, adding a `known_benign_publisher` feature. At inference,
-`osslsigncode` verifies the uploaded PE signature; only a verified publisher
+Windows defaults to its Authenticode trust API with locally available certificate data.
+Other platforms use `osslsigncode`. Only a verified publisher
 represented by verified benign PE training records sets this feature. A valid
 signature from an unknown publisher does not. If the verifier is missing or
 cannot run, scoring continues without this feature. Signature status and signer
-are included in the static ML report. Each developer machine needs its own
-`osslsigncode` installation; the binary and `backend/.env` are intentionally
-not committed.
+are included in the static ML report. The dashboard shows the PE score as advisory.
 
-When `start_project.py` cannot find the configured verifier, it offers an
+When `start_project.py` needs `osslsigncode` and cannot find it, it offers an
 interactive install through the platform package manager. On Ubuntu/Debian it
 uses `apt-get`, on macOS it uses Homebrew, and on Windows it uses WinGet. The
 install may request administrator approval. Declining or running without an
@@ -296,17 +295,15 @@ sudo apt update && sudo apt install osslsigncode
 brew install osslsigncode
 ```
 
-For Windows, the launcher uses WinGet's `MichalTrojnara.osslsigncode` package.
-If WinGet is unavailable, download and extract the Windows archive from the
-[upstream releases](https://github.com/mtrojnar/osslsigncode/releases), then
-add its executable directory to `PATH`. Confirm the command works with
-`osslsigncode --version`. The tracked `backend/.env.example` uses
-`OSSLSIGNCODE_PATH=osslsigncode`, which resolves through `PATH`; set an absolute
-path in the local `backend/.env` if needed. Restart the backend after changing
-this setting so the static ML child process inherits it. See the [Ubuntu
-package listing](https://packages.ubuntu.com/noble/osslsigncode) and
-[Homebrew formula](https://formulae.brew.sh/formula/osslsigncode) for the
-package-manager entries.
+On Windows, set `OSSLSIGNCODE_PATH` to an explicit executable path if you
+want to use `osslsigncode`. The launcher can install it with WinGet's
+`MichalTrojnara.osslsigncode` package. You can also download it from the
+[upstream releases](https://github.com/mtrojnar/osslsigncode/releases) and
+set `OSSLSIGNCODE_PATH` to the extracted executable. Restart the backend
+after changing this setting so the static ML child process inherits it.
+See the [Ubuntu package listing](https://packages.ubuntu.com/noble/osslsigncode)
+and [Homebrew formula](https://formulae.brew.sh/formula/osslsigncode) for the
+other package-manager entries.
 
 Adding the Claude report as a benign training record reduced its previous score
 from 89.6% to 62.0% before signature features were added. With `pe-static-v2`,

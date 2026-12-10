@@ -236,6 +236,9 @@ def osslsigncode_install_command() -> list[str] | None:
 
 def ensure_osslsigncode(configured: str) -> None:
     """Offer a package-manager install; signature evidence stays optional if declined."""
+    if os.name == "nt" and configured.strip() in {"", "osslsigncode"}:
+        return  # Static inference uses Windows trust for the default verifier.
+
     executable = find_osslsigncode(configured)
     if executable:
         # Pass the resolved path to the backend and its static-ML child process.
