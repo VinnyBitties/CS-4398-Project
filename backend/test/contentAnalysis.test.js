@@ -13,6 +13,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
 const { spawnSync } = require("node:child_process");
+const { deflateSync } = require("node:zlib");
 
 process.env.ANALYZER_SCRIPT_PATH = path.join(__dirname, "..", "scripts", "mock_analyze.py");
 process.env.UPLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "sentinel-content-"));
@@ -78,6 +79,29 @@ test("a clean PDF has no findings", { skip }, async () => {
   assert.deepEqual(ids(byStage.content_analysis), []);
   assert.equal(byStage.content_analysis.report.risk_level, "none");
   assert.equal(byStage.static_ml.report.modality, "pdf");
+});
+
+test("a PDF with longer resource names and an escaped page action has no JavaScript finding", { skip }, async () => {
+  const pdf = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Open#41ction [2 0 R /Fit]>>endobj\n" +
+    "2 0 obj<</Type/Page/Resources<</Font<</JS-Subset 3 0 R/AA2 3 0 R/Font#20Name 3 0 R>>>>>>endobj\n%%EOF");
+  const { byStage } = await scan(pdf, "ordinary.pdf");
+  assert.deepEqual(ids(byStage.content_analysis), ["pdf_auto_action"]);
+  assert.equal(byStage.content_analysis.report.details.keyword_counts["/JS"], 0);
+  assert.equal(byStage.content_analysis.report.details.keyword_counts["/AA"], 0);
+  assert.equal(byStage.content_analysis.report.details.pages, 1);
+});
+
+test("an encoded JavaScript action inside an inflated PDF stream is still detected", { skip }, async () => {
+  const stream = deflateSync(Buffer.from(j("2 0<</S/Java", "#53cript/J", "#53(1+1)>>")));
+  const pdf = Buffer.concat([
+    Buffer.from(j("%PDF-1.5\n1 0 obj<</Type/Catalog/Open", "Action 2 0 R>>endobj\n")),
+    Buffer.from(`3 0 obj<</Type/ObjStm/N 1/First 3/Filter/FlateDecode/Length ${stream.length}>>stream\n`),
+    stream, Buffer.from("\nendstream\nendobj\n%%EOF"),
+  ]);
+  const { byStage } = await scan(pdf, "action.pdf");
+  assert.ok(ids(byStage.content_analysis).includes("pdf_auto_javascript"));
+  assert.ok(ids(byStage.content_analysis).includes("pdf_name_obfuscation"));
+  assert.equal(byStage.content_analysis.report.details.javascript_preview, "1+1");
 });
 
 test("plain text uses content rules and a Python shebang selects Python analysis", { skip }, async () => {

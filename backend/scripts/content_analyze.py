@@ -832,23 +832,48 @@ def analyze_csv(data):
 
 PDF_KEYWORDS = ["/JS", "/JavaScript", "/OpenAction", "/AA", "/Launch", "/EmbeddedFile",
                 "/URI", "/ObjStm", "/AcroForm", "/XFA", "/RichMedia", "/SubmitForm", "/GoToR", "/Encrypt"]
+PDF_NAME = re.compile(rb"/[^\x00\t\n\f\r ()<>\[\]{}/%]+")
+PDF_NAME_ESCAPE = re.compile(rb"#([0-9a-fA-F]{2})")
+PDF_NAME_WHITESPACE = re.compile(rb"[\x00\t\n\f\r ]*")
+PDF_JS_BODY = re.compile(rb"\s*\((.{0,20000}?)\)\s*(?:/|>>)", re.S)
+PDF_URI_BODY = re.compile(rb"\s*\(([^)]{1,2048})\)")
+PDF_TRACKED_NAMES = {name.encode(): name for name in PDF_KEYWORDS}
+PDF_TRACKED_NAME_LIMIT = max(map(len, PDF_TRACKED_NAMES)) * 3
 
 
-def normalize_pdf_names(raw):
-    """Decode #xx escapes inside names (/J#61vaScript -> /JavaScript)."""
-    escaped = [False]
-
-    def fix(m):
-        escaped[0] = True
-        return bytes([int(m.group(1), 16)])
-    out = re.sub(rb"#([0-9a-fA-F]{2})", fix, raw)
-    return out, escaped[0]
+def scan_pdf_names(parts):
+    """Count complete names and track escapes in the names that matched."""
+    counts = dict.fromkeys(PDF_KEYWORDS, 0)
+    escaped_names = set()
+    scripts, uris = [], []
+    pages = 0
+    for part in parts:
+        previous_name, previous_end = None, 0
+        for match in PDF_NAME.finditer(part):
+            original = match.group()
+            if len(original) > PDF_TRACKED_NAME_LIMIT:
+                continue
+            name = original
+            if b"#" in original:
+                name = PDF_NAME_ESCAPE.sub(lambda escape: bytes([int(escape.group(1), 16)]), original)
+            keyword = PDF_TRACKED_NAMES.get(name)
+            if keyword:
+                counts[keyword] += 1
+                if original != name:
+                    escaped_names.add(keyword)
+                if name == b"/JS" and (body := PDF_JS_BODY.match(part, match.end())):
+                    scripts.append(body.group(1).decode("latin-1"))
+                elif name == b"/URI" and (body := PDF_URI_BODY.match(part, match.end())):
+                    uris.append(body.group(1).decode("latin-1"))
+            if name == b"/Page" and previous_name == b"/Type" and PDF_NAME_WHITESPACE.fullmatch(part, previous_end, match.start()):
+                pages += 1
+            previous_name, previous_end = name, match.end()
+    return counts, escaped_names, pages, scripts, uris
 
 
 def analyze_pdf(data):
     findings, details = [], {}
     raw = data[:MAX_FILE_BYTES]
-    normalized, escaped = normalize_pdf_names(raw)
 
     # Flate streams can hide JavaScript and URLs; inflate a bounded number.
     inflated_parts, inflated_total = [], 0
@@ -869,20 +894,17 @@ def analyze_pdf(data):
             pass
     inflated = b"\n".join(inflated_parts)
 
-    counts = {}
-    for kw in PDF_KEYWORDS:
-        pattern = re.escape(kw.encode()) + rb"(?![A-Za-z])"
-        counts[kw] = len(re.findall(pattern, normalized)) + len(re.findall(pattern, inflated))
+    counts, escaped_names, pages, js_bodies, uris = scan_pdf_names((raw, *inflated_parts))
     details["keyword_counts"] = counts
     details["streams_inflated"] = len(inflated_parts)
-    details["pages"] = len(re.findall(rb"/Type\s*/Page(?![a-z])", normalized + inflated))
+    details["pages"] = pages
 
     js = counts["/JS"] + counts["/JavaScript"]
     auto = counts["/OpenAction"] + counts["/AA"]
     if js and auto:
-        findings.append(finding("pdf_auto_javascript", "high", "Runs JavaScript automatically when the PDF is opened."))
+        findings.append(finding("pdf_auto_javascript", "high", "Contains JavaScript indicators and an automatic PDF action."))
     elif js:
-        findings.append(finding("pdf_javascript", "medium", "Contains JavaScript."))
+        findings.append(finding("pdf_javascript", "medium", "Contains a JavaScript-related PDF keyword."))
     elif auto:
         findings.append(finding("pdf_auto_action", "low", "Has an automatic action on open (often benign, e.g. go to page)."))
     if counts["/Launch"]:
@@ -893,15 +915,17 @@ def analyze_pdf(data):
         findings.append(finding("pdf_rich_content", "medium", "Uses XFA forms or rich media (Flash/3D), historically exploited features."))
     if counts["/SubmitForm"] or counts["/GoToR"]:
         findings.append(finding("pdf_external_action", "low", "Can submit data or jump to another file/URL."))
-    if escaped and any(counts[k] for k in ("/JS", "/JavaScript", "/OpenAction", "/Launch")):
-        findings.append(finding("pdf_name_obfuscation", "high", "Hides PDF keywords with #-escapes (e.g. /J#61vaScript) to evade scanners."))
+    escaped_action = escaped_names & {"/JS", "/JavaScript", "/Launch"}
+    if js and "/OpenAction" in escaped_names:
+        escaped_action.add("/OpenAction")
+    if escaped_action:
+        findings.append(finding("pdf_name_obfuscation", "high", "Uses escapes in a PDF JavaScript or launch action name.", sorted(escaped_action)))
     if counts["/Encrypt"]:
         findings.append(finding("pdf_encrypted", "low", "PDF is encrypted; some content could not be inspected."))
     if counts["/ObjStm"] and js:
         findings.append(finding("pdf_object_streams", "low", "Uses object streams, which can hide objects from simple parsers."))
 
-    js_bodies = re.findall(rb"(?s)/JS\s*\((.{0,20000}?)\)\s*(?:/|>>)", normalized + b"\n" + inflated)
-    script_text = "\n".join(body.decode("latin-1") for body in js_bodies)
+    script_text = "\n".join(js_bodies)
     if script_text:
         findings += apply_rules(script_text, VB_JS_RULES[4:6])
         details["javascript_preview"] = script_text[:500]
@@ -910,7 +934,7 @@ def analyze_pdf(data):
         if len(trailing) > 1024:
             findings.append(finding("pdf_trailing_data", "medium", "Has a large amount of data after the end of the PDF (possible appended payload).", {"bytes": len(trailing)}))
 
-    uri_text = " ".join(m.decode("latin-1") for m in re.findall(rb"/URI\s*\(([^)]{1,2048})\)", normalized + b"\n" + inflated))
+    uri_text = " ".join(uris)
     text_for_iocs = uri_text + "\n" + "\n".join(ascii_strings(inflated, 8, 5000))
     return findings, extract_indicators(text_for_iocs), details
 
