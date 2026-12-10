@@ -161,7 +161,9 @@ function computeVerdict(view) {
     if (!assess) continue; // llm, or a stage this module doesn't know yet
     const unavailableBehavioralScore = result.stage === "behavioral_ml" &&
       (result.report?.status === "unavailable" || detectedType?.report?.format === "pdf");
-    if (result.status !== "complete" || unavailableBehavioralScore) {
+    // e.g. the sandbox skipping a file type Windows can't run
+    const skipped = result.report?.status === "skipped";
+    if (result.status !== "complete" || unavailableBehavioralScore || skipped) {
       unavailable.push(result.stage);
       continue;
     }

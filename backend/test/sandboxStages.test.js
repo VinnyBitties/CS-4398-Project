@@ -12,7 +12,7 @@ const http = require("node:http");
 const path = require("node:path");
 const store = require("../src/store/sampleStore");
 const { runPipeline } = require("../src/pipeline/runPipeline");
-const { createSandboxStage, createBehavioralMlStage } = require("../src/pipeline/stages");
+const { createSandboxStage, createBehavioralMlStage, sandboxCanRun } = require("../src/pipeline/stages");
 const { detonate } = require("../src/stages/sandboxClient");
 const { toMlReport, SandboxReportError } = require("../src/adapters/sandboxToMl");
 
@@ -284,6 +284,31 @@ test("behavioral ML preserves PDF sandbox results without calling the unvalidate
   const stage = createBehavioralMlStage({ callFn: () => assert.fail("Unexpected scorer call") });
   const output = await stage.run({}, { reports: { file_type: { format: "pdf" }, sandbox: sandboxResponse() } });
   assert.deepEqual(output.report, { status: "unavailable", reason: "pdf_behavioral_model_unvalidated" });
+});
+
+test("file types Windows can't run are never sent to the sandbox", async () => {
+  const sandbox = createSandboxStage({ detonateFn: () => assert.fail("Unexpected detonation") });
+  const behavioral = createBehavioralMlStage({ callFn: () => assert.fail("Unexpected scorer call") });
+  for (const fileType of [
+    { format: "shell", category: "script" }, { format: "elf", category: "executable" },
+    { format: "macho", category: "executable" }, { format: "apk", category: "executable" },
+    { format: "text", category: "unknown" }, { format: "cpp", category: "source" },
+  ]) {
+    const out = await sandbox.run({ stored_path: "x" }, { reports: { file_type: fileType } });
+    assert.deepEqual(out.report, { status: "skipped", reason: "not_runnable_in_windows_sandbox", format: fileType.format });
+    const scored = await behavioral.run({}, { reports: { file_type: fileType, sandbox: out.report } });
+    assert.deepEqual(scored.report, { status: "unavailable", reason: "not_runnable_in_windows_sandbox" });
+  }
+});
+
+test("Windows file types still go to the sandbox", () => {
+  for (const fileType of [
+    { format: "pe", category: "executable" }, { format: "batch", category: "script" },
+    { format: "powershell", category: "script" }, { format: "vbscript", category: "script" },
+    { format: "docx", category: "office" }, { format: "pdf", category: "pdf" },
+    { format: "lnk", category: "shortcut" }, { format: "unknown", category: "unknown" },
+  ]) assert.equal(sandboxCanRun(fileType), true, fileType.format);
+  assert.equal(sandboxCanRun(undefined), true, "no file_type report: keep the old behavior");
 });
 
 test("pipeline: the ML service being down fails only behavioral_ml", async () => {

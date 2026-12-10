@@ -141,6 +141,18 @@ const staticAnalysisStage = {
   },
 };
 
+// File types the team's Windows sandbox VM can't run: Unix shell scripts,
+// Linux/macOS/Android programs, uncompiled source code and plain text.
+// Detonating them only records the VM's own background activity, which
+// behavioral ML would then score as if it were the file's behavior.
+const SANDBOX_UNRUNNABLE_FORMATS = new Set(["shell", "elf", "macho", "apk", "text"]);
+const SANDBOX_UNRUNNABLE_REASON = "not_runnable_in_windows_sandbox";
+
+function sandboxCanRun(fileType) {
+  if (!fileType) return true;
+  return !SANDBOX_UNRUNNABLE_FORMATS.has(fileType.format) && fileType.category !== "source";
+}
+
 // Detonates the uploaded file in the team's sandbox VM
 // (dynamic_telemetry/api.py) and stores its raw response. Files only: the
 // sandbox can't render links yet (Week 8 in the plan).
@@ -148,7 +160,11 @@ function createSandboxStage({ url, detonationSeconds, timeoutMs, detonateFn = de
   return {
     name: "sandbox",
     appliesTo: ["file"],
-    async run(sample) {
+    async run(sample, ctx = { reports: {} }) {
+      const fileType = ctx.reports?.file_type;
+      if (!sandboxCanRun(fileType)) {
+        return { report: { status: "skipped", reason: SANDBOX_UNRUNNABLE_REASON, format: fileType.format } };
+      }
       const response = await detonateFn(url, sample.stored_path, {
         filename: sample.original_filename || undefined,
         detonationSeconds,
@@ -173,6 +189,9 @@ function createBehavioralMlStage({ url, timeoutMs, advisoryOnly = false, callFn 
         return { report: { status: "unavailable", reason: "pdf_behavioral_model_unvalidated" } };
       }
       const sandboxReport = ctx.reports.sandbox;
+      if (sandboxReport?.status === "skipped") {
+        return { report: { status: "unavailable", reason: sandboxReport.reason } };
+      }
       if (!sandboxReport) {
         const err = new Error("No sandbox report to score (the sandbox stage did not complete)");
         err.code = "NO_SANDBOX_REPORT";
@@ -273,5 +292,7 @@ module.exports = {
   PE_FORMATS,
   createSandboxStage,
   createBehavioralMlStage,
+  sandboxCanRun,
+  SANDBOX_UNRUNNABLE_REASON,
   createLlmStage,
 };
