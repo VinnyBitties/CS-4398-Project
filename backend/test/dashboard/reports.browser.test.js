@@ -74,6 +74,27 @@ test("scan charts, safe evidence, signature alert, pagination, refresh, URL sele
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   if (process.env.DASHBOARD_SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.DASHBOARD_SCREENSHOT_DIR, "reports-mobile.png"), fullPage: true });
 });
+test("a malicious signature verdict stays distinct from an advisory behavioral score", async t => {
+  const sample = complete();
+  sample.verdict = { level: "malicious" };
+  sample.results.push(
+    { stage: "file_type", status: "complete", report: { format: "shell" } },
+    { stage: "static_ml", status: "complete", report: { status: "unavailable", reason: "script_model_not_configured" } },
+  );
+  Object.assign(sample.results.find(row => row.stage === "behavioral_ml").report, {
+    risk_score: .259, threshold: .242, risk_level: "low", malicious: true, advisory_only: true,
+  });
+  const { page } = await setup(t, { samples: [sample] });
+  await page.goto(origin + "/dashboard/reports.html?sample_id=1");
+  await page.waitForSelector("#overall-verdict:not([hidden])");
+  assert.equal(await page.locator("#verdict-level").innerText(), "Malicious");
+  assert.equal(await page.locator("#risk-value").innerText(), "25.9");
+  assert.equal(await page.locator("#risk-level").innerText(), "Flagged activity");
+  assert.match(await page.locator("#risk-threshold").innerText(), /24\.2/);
+  assert.match(await page.locator("#risk-source").innerText(), /Advisory score/);
+  assert.match(await page.locator("#static-ml-source").innerText(), /static model for this script type is unavailable/);
+});
+
 test("connection failure pauses polling, Retry resumes, and terminal scan stops polling", async t => {
   let state = "running";
   const { page, calls } = await setup(t, { detail: async ({ id, reply, route }) => {
@@ -130,6 +151,24 @@ test("raw report format and partial heuristic/anomaly output render independentl
   assert.match(await page.locator("#risk-source").innerText(), /Heuristic/);
   assert.match(await page.locator("#risk-threshold").innerText(), /unavailable/);
   assert.match(await page.locator("#anomaly-score").innerText(), /-0.17/);
+});
+
+test("a PDF report explains unavailable behavioral scoring and keeps sandbox observations", async t => {
+  const sample = complete();
+  sample.original_filename = "benign.pdf";
+  sample.results.push({ stage: "file_type", status: "complete", report: { format: "pdf" } },
+    { stage: "static_ml", status: "complete", report: {
+      status: "scored", modality: "pdf", risk_score: .06, threshold: .216, malicious: false,
+    } });
+  const { page } = await setup(t, { samples: [sample] });
+  await page.goto(origin + "/dashboard/reports.html?sample_id=1");
+  await page.waitForSelector("#scan-content:not([hidden])");
+  assert.equal(await page.locator("#risk-level").innerText(), "Unavailable");
+  assert.match(await page.locator("#risk-source").innerText(), /PDF behavioral scoring needs a validated model/);
+  assert.equal(await page.locator("#static-ml-status").innerText(), "Advisory");
+  assert.match(await page.locator("#static-ml-score").innerText(), /PDF model score.*Below threshold/);
+  assert.match(await page.locator("#activity-message").innerText(), /background activity/);
+  assert.equal(await page.locator("#activity-counts td").first().textContent(), "3");
 });
 test("Home exposes View results immediately after submission and hides it on reset", async t => {
   const { page } = await setup(t);

@@ -43,6 +43,7 @@ Explain the following:
 5. Recommended next steps
 
 Base the explanation only on the supplied analysis evidence.
+Treat behavioral results marked advisory_only as observations for review. Use independent findings for the risk conclusion.
 """
 
     return prompt

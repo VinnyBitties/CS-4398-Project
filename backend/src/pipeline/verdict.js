@@ -115,7 +115,7 @@ const assessors = {
   },
 
   behavioral_ml(report) {
-    if (!isObject(report)) return { flags: [], cleared: false };
+    if (!isObject(report) || report.advisory_only === true) return { flags: [], cleared: false };
     const score = typeof report.risk_score === "number" ? ` (risk score ${report.risk_score})` : "";
     if (report.malicious === true) {
       // Only the trained classifier is treated as a known-bad signal; the
@@ -149,11 +149,15 @@ function computeVerdict(view) {
   const checked = [];
   const unavailable = [];
   let cleared = false;
+  const results = view.results || [];
+  const detectedType = results.findLast(result => result.stage === "file_type" && result.status === "complete");
 
-  for (const result of view.results || []) {
+  for (const result of results) {
     const assess = assessors[result.stage];
     if (!assess) continue; // llm, or a stage this module doesn't know yet
-    if (result.status !== "complete") {
+    const unavailableBehavioralScore = result.stage === "behavioral_ml" &&
+      (result.report?.status === "unavailable" || detectedType?.report?.format === "pdf");
+    if (result.status !== "complete" || unavailableBehavioralScore) {
       unavailable.push(result.stage);
       continue;
     }

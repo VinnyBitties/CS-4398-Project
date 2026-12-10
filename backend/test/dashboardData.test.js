@@ -44,6 +44,39 @@ test("valid zero risk stays zero; invalid or failed ML results stay unavailable"
   sample.results[2].status = "failed";
   assert.equal(view(sample).risk, null);
 });
+test("PDF results retain sandbox telemetry while withholding unvalidated behavioral scores", () => {
+  const sample = complete();
+  sample.results.push({ stage: "file_type", status: "complete", report: { format: "pdf" } });
+  const vm = view(sample);
+  assert.equal(vm.risk, null);
+  assert.equal(vm.anomaly, null);
+  assert.equal(vm.telemetry.usable, true);
+  assert.equal(vm.stages.find(stage => stage.key === "behavioral_ml").status, "unavailable");
+  assert.match(vm.behavioralUnavailableReason, /validated model/);
+});
+
+test("a PDF-specific model replaces the old content-model score in the report view", () => {
+  const sample = complete();
+  const result = { stage: "static_ml", status: "complete", report: {
+    status: "scored", modality: "content", risk_score: .755, threshold: .5, malicious: true,
+  } };
+  sample.results.push({ stage: "file_type", status: "complete", report: { format: "pdf" } }, result);
+  assert.equal(view(sample).staticMl.score, null);
+  result.report = { status: "scored", modality: "pdf", risk_score: .06, threshold: .216, malicious: false };
+  assert.equal(view(sample).staticMl.score, .06);
+  assert.equal(view(sample).staticMl.modality, "pdf");
+});
+
+test("historical Office-model scores are withheld for standalone scripts and text", () => {
+  for (const format of ["shell", "python", "text"]) {
+    const sample = complete();
+    sample.results.push({ stage: "file_type", status: "complete", report: { format } },
+      { stage: "static_ml", status: "complete", report: { status: "scored", modality: "content", risk_score: .8 } });
+    const result = view(sample).staticMl;
+    assert.equal(result.score, null);
+    assert.match(result.reason, /Rule-based/);
+  }
+});
 test("running and link-only scans show pending or not-run stages with no invented verdict", () => {
   for (const status of ["queued", "running", "completed", "failed"]) {
     const vm = view({ status, submission_type: "link", results: [] });

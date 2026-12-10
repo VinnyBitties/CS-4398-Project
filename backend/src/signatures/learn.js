@@ -10,6 +10,7 @@ const countKeys = ["processes_created", "network_connections", "dns_queries", "f
 function evidenceFor(sample, reports, resultIds = {}) {
   const ml = reports.behavioral_ml, raw = reports.sandbox;
   if (sample.submission_type !== "file" || reports.signature?.matched !== false || !object(ml) || !object(raw)) return null;
+  if (ml.advisory_only === true) return null;
   if (Object.values(reports).some(synthetic) || synthetic(raw.telemetry)) return null;
   if ([raw, raw.telemetry, ml].some(r => r && (r.error || r.parse_error || r.execution_succeeded === false || r.telemetry_collected === false))) return null;
   let normalized;

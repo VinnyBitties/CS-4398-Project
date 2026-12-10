@@ -73,6 +73,7 @@ test("bad, synthetic, known, non-file and non-triggering evidence never creates 
     r => { r.sandbox.telemetry.parse_error = "No logs"; }, r => { r.sandbox.execution_succeeded = false; },
     r => { r.sandbox.telemetry.processes = "not an event array"; },
     r => { r.sandbox.metadata = { synthetic: true }; }, r => { r.behavioral_ml.synthetic = true; },
+    r => { r.behavioral_ml.advisory_only = true; },
     r => { for (const key in r.sandbox.summary) r.sandbox.summary[key] = 0; for (const key in r.sandbox.telemetry) r.sandbox.telemetry[key] = []; },
     r => { r.behavioral_ml.malicious = false; r.behavioral_ml.anomaly_prediction = "known"; },
     r => { r.behavioral_ml.risk_score = "0.9"; r.behavioral_ml.anomaly_score = null; },

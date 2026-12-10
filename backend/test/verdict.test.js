@@ -101,6 +101,15 @@ test("behavioral ML: trained classifier is malicious, heuristic is suspicious", 
   assert.equal(computeVerdict(done(ok("behavioral_ml", { malicious: false, risk_level: "low" }))).level, "clean");
 });
 
+test("advisory behavioral scores never set a scan verdict", () => {
+  const advisory = ok("behavioral_ml", {
+    advisory_only: true, malicious: true, prediction_source: "trained_model", risk_score: 0.91,
+  });
+  assert.equal(computeVerdict(done(advisory)).level, "unknown");
+  assert.equal(computeVerdict(done(ok("content_analysis", { risk_level: "none" }), advisory)).level, "clean");
+  assert.equal(computeVerdict(done(ok("signature", { matched: true }), advisory)).level, "malicious");
+});
+
 test("the worst signal wins and reasons are sorted worst first", () => {
   const v = computeVerdict(
     done(
@@ -111,6 +120,16 @@ test("the worst signal wins and reasons are sorted worst first", () => {
   );
   assert.equal(v.level, "malicious");
   assert.deepEqual(v.reasons.map((r) => r.level), ["malicious", "suspicious"]);
+});
+
+test("historical PDF behavioral scores do not set the verdict", () => {
+  const verdict = computeVerdict(done(
+    ok("file_type", { format: "pdf" }),
+    ok("content_analysis", { risk_level: "none", findings: [] }),
+    ok("behavioral_ml", { malicious: true, prediction_source: "trained_model", risk_score: .631 }),
+  ));
+  assert.equal(verdict.level, "clean");
+  assert.deepEqual(verdict.unavailable, ["behavioral_ml"]);
 });
 
 test("failed stages are listed as unavailable and ignored; llm is not counted", () => {

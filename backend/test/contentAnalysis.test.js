@@ -77,6 +77,21 @@ test("a clean PDF has no findings", { skip }, async () => {
   const { byStage } = await scan(Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%%EOF"), "clean.pdf");
   assert.deepEqual(ids(byStage.content_analysis), []);
   assert.equal(byStage.content_analysis.report.risk_level, "none");
+  assert.equal(byStage.static_ml.report.modality, "pdf");
+});
+
+test("plain text uses content rules and a Python shebang selects Python analysis", { skip }, async () => {
+  const plain = (await scan(Buffer.from("A plain text note.\n"), "note.txt")).byStage;
+  assert.equal(plain.file_type.report.format, "text");
+  assert.equal(plain.static_analysis, undefined);
+  assert.deepEqual(ids(plain.content_analysis), []);
+  assert.equal(plain.static_ml.report.reason, "plain_text_rules_only");
+
+  const script = (await scan(Buffer.from('#!/usr/bin/env python3\nprint("Hello")\n'), "source.txt")).byStage;
+  assert.equal(script.file_type.report.format, "python");
+  assert.deepEqual(ids(script.content_analysis), []);
+  assert.equal(script.static_ml.report.modality, "script");
+  assert.equal(script.static_ml.report.reason, "script_model_not_configured");
 });
 
 test("an Office document with macros and a remote template is flagged", { skip }, async () => {

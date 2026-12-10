@@ -5,6 +5,17 @@ sandbox_uploads/
 ML/models/*
 !ML/models/static_pe.joblib
 !ML/models/static_content.joblib
+!ML/models/static_pdf.joblib
+!ML/models/pdf-static/
+ML/models/pdf-static/*
+!ML/models/pdf-static/benchmark.json
+!ML/models/validation-2026-12-09/
+ML/models/validation-2026-12-09/*
+!ML/models/validation-2026-12-09/README.md
+!ML/models/validation-2026-12-09/local-model-audit.json
+!ML/models/validation-2026-12-09/pe-behavioral-historical.json
+!ML/models/validation-2026-12-09/pe-static-behavioral-historical.json
+!ML/models/validation-2026-12-09/website-static-smoke.json
 ML/.venv-runtime/
 ML training data/content-static/
 ML training data/pe-holdout/

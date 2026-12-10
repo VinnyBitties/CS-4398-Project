@@ -97,9 +97,8 @@ function createContentAnalysisStage({ pythonPath, scriptPath, timeoutMs, runFn =
   };
 }
 
-// Score the report matching the detected file modality. PE and content models
-// have independent feature schemas and artifacts.
-function createStaticMlStage({ pythonPath, scriptPath, timeoutMs, peModelPath, contentModelPath, runFn = runPythonJson }) {
+// Score the detected file type with its matching static model.
+function createStaticMlStage({ pythonPath, scriptPath, timeoutMs, peModelPath, contentModelPath, pdfModelPath, scriptModelPaths = {}, runFn = runPythonJson }) {
   return {
     name: "static_ml",
     appliesTo: ["file"],
@@ -113,6 +112,8 @@ function createStaticMlStage({ pythonPath, scriptPath, timeoutMs, peModelPath, c
           sample_path: sample.stored_path,
           pe_model_path: peModelPath || null,
           content_model_path: contentModelPath || null,
+          pdf_model_path: pdfModelPath || null,
+          script_model_path: scriptModelPaths[ctx.reports.file_type?.format] || null,
         },
         timeoutMs,
       });
@@ -131,7 +132,8 @@ const staticAnalysisStage = {
   appliesTo: ["file"],
   shouldRun(sample, ctx) {
     const fileType = ctx.reports.file_type;
-    return !fileType || PE_FORMATS.has(fileType.format) || fileType.category === "unknown";
+    return !fileType || PE_FORMATS.has(fileType.format) ||
+      (fileType.category === "unknown" && !(fileType.format === "text" && fileType.extension === ".txt"));
   },
   async run(sample) {
     return { report: await runAnalyzer(sample.stored_path) };
@@ -161,11 +163,14 @@ function createSandboxStage({ url, detonationSeconds, timeoutMs, detonateFn = de
 
 // Scores the sandbox telemetry with the ML team's service
 // (ML/predict.py --serve), via the adapter in src/adapters/sandboxToMl.js.
-function createBehavioralMlStage({ url, timeoutMs, callFn = callStage }) {
+function createBehavioralMlStage({ url, timeoutMs, advisoryOnly = false, callFn = callStage }) {
   return {
     name: "behavioral_ml",
     appliesTo: ["file"],
     async run(sample, ctx) {
+      if (ctx.reports.file_type?.format === "pdf") {
+        return { report: { status: "unavailable", reason: "pdf_behavioral_model_unvalidated" } };
+      }
       const sandboxReport = ctx.reports.sandbox;
       if (!sandboxReport) {
         const err = new Error("No sandbox report to score (the sandbox stage did not complete)");
@@ -174,7 +179,7 @@ function createBehavioralMlStage({ url, timeoutMs, callFn = callStage }) {
       }
       const { report: mlInput, notes } = toMlReport(sandboxReport);
       const result = await callFn(url, mlInput, { timeoutMs });
-      return { report: { ...result, input_summary: mlInput.summary, adapter_notes: notes } };
+      return { report: { ...result, advisory_only: advisoryOnly, input_summary: mlInput.summary, adapter_notes: notes } };
     },
   };
 }
@@ -221,6 +226,8 @@ stages.push(createStaticMlStage({
   timeoutMs: config.staticMlTimeoutMs,
   peModelPath: config.staticPeModelPath,
   contentModelPath: config.staticContentModelPath,
+  pdfModelPath: config.staticPdfModelPath,
+  scriptModelPaths: config.staticScriptModelPaths,
 }));
 
 // The sandbox and behavioral ML stages use the team's sandbox VM by default
@@ -233,7 +240,10 @@ if (config.sandboxUrl) {
       detonationSeconds: config.sandboxDetonationSeconds,
       timeoutMs: config.sandboxTimeoutMs,
     }),
-    createBehavioralMlStage({ url: config.behavioralMlUrl, timeoutMs: config.behavioralMlTimeoutMs })
+    createBehavioralMlStage({
+      url: config.behavioralMlUrl, timeoutMs: config.behavioralMlTimeoutMs,
+      advisoryOnly: config.behavioralMlAdvisory,
+    })
   );
 }
 

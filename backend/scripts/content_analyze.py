@@ -533,6 +533,13 @@ SHELLCODE_ARRAY_RE = re.compile(r"(?:0x[0-9a-fA-F]{2}\s*,\s*){128,}")
 SHELLCODE_STRING_RE = re.compile(r"(?:\\x[0-9a-fA-F]{2}){128,}")
 
 
+def shell_fork_bomb_finding(text):
+    commands = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#")).strip()
+    if SHELL_FORK_BOMB_RE.fullmatch(commands):
+        return finding("shell_fork_bomb", "high", "Contains a shell function that repeatedly creates background processes if run.")
+    return None
+
+
 def analyze_script(data, fmt):
     text = decode_text(data[:MAX_SCAN_BYTES])
     rules = list(COMMON_SCRIPT_RULES)
@@ -548,12 +555,8 @@ def analyze_script(data, fmt):
         rules += PYTHON_RULES
     findings = apply_rules(text, rules) + obfuscation_findings(text)
     if fmt == "shell":
-        commands = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#")).strip()
-        if SHELL_FORK_BOMB_RE.fullmatch(commands):
-            findings.append(finding(
-                "shell_fork_bomb", "high",
-                "Invokes a shell function that repeatedly launches two copies of itself in the background.",
-            ))
+        if fork_bomb := shell_fork_bomb_finding(text):
+            findings.append(fork_bomb)
     details = {"lines": text.count("\n") + 1, "entropy": entropy(data[:MAX_SCAN_BYTES])}
     return findings, extract_indicators(text), details
 
@@ -1262,7 +1265,10 @@ def analyze_detected(data, detected, filename, depth=0, budget=None):
         return analyze_binary_generic(data, fmt)
     if fmt == "text":
         text = decode_text(data[:MAX_SCAN_BYTES])
-        return apply_rules(text, COMMON_SCRIPT_RULES) + obfuscation_findings(text), extract_indicators(text), {}
+        findings = apply_rules(text, COMMON_SCRIPT_RULES) + obfuscation_findings(text)
+        if fork_bomb := shell_fork_bomb_finding(text):
+            findings.append(fork_bomb)
+        return findings, extract_indicators(text), {}
     return analyze_binary_generic(data, fmt)
 
 

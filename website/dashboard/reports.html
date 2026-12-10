@@ -64,6 +64,7 @@
               <span id="job-status" class="badge"></span>
             </div>
             <h2 id="sample-name"></h2>
+            <p id="overall-verdict" hidden><strong>Overall verdict</strong> <span id="verdict-level" class="badge"></span></p>
             <p id="sample-date" class="muted"></p>
             <details>
               <summary>SHA-256 fingerprint</summary>
@@ -128,8 +129,8 @@
           <div class="charts-grid">
             <section class="panel risk-panel" aria-labelledby="risk-heading">
               <p class="eyebrow">BEHAVIORAL ANALYSIS</p>
-              <h3 id="risk-heading">Risk score</h3>
-              <div id="risk-gauge" class="risk-gauge" role="img" aria-label="Risk score unavailable">
+              <h3 id="risk-heading">Behavioral ML score</h3>
+              <div id="risk-gauge" class="risk-gauge" role="img" aria-label="Behavioral ML score unavailable">
                 <svg viewBox="0 0 200 200" aria-hidden="true">
                   <circle class="gauge-track" cx="100" cy="100" r="80" pathLength="100"/>
                   <circle id="gauge-fill" cx="100" cy="100" r="80" pathLength="100" stroke-dasharray="0 100"/>
@@ -142,7 +143,7 @@
               <span id="risk-level" class="badge"></span>
               <p id="risk-source"></p>
               <p id="risk-threshold" class="muted"></p>
-              <p class="fine-print">A behavioral score, not a measure of detection accuracy.</p>
+              <p class="fine-print">Based on sandbox telemetry. Signature matches contribute to the overall verdict.</p>
             </section>
             <section class="panel activity-panel" aria-labelledby="activity-heading">
               <p class="eyebrow">SANDBOX DETONATION</p>

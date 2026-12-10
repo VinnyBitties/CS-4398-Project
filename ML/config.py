@@ -15,6 +15,13 @@ FEATURE_COLUMNS = [
     "has_network_signature",
 ]
 
+# PDF byte and string features have a separate model and size limit.
+PDF_FEATURE_SCHEMA_VERSION = "ember2024-pdf-v1"
+PDF_MAX_BYTES = 25 * 1024 * 1024
+
+SCRIPT_STATIC_SCHEMA_VERSION = "script-static-evidence-v1"
+SCRIPT_STATIC_FORMATS = ("shell", "python")
+
 # Independent schema for backend file_type/content_analysis reports. Keep this
 # separate from behavioral features: the two report sources have different
 # meaning and may be present for different files.

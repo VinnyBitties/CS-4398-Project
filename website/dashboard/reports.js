@@ -17,6 +17,7 @@
     completed: "Completed",
     complete: "Complete",
     failed: "Failed",
+    unavailable: "Unavailable",
     pending: "Pending",
     not_run: "Not run"
   };
@@ -194,6 +195,12 @@
     text("sample-date", `Submitted ${date(sample.created_at)}`);
     text("sample-hash", sample.sha256 || "Unavailable");
     badge($("job-status"), sample.status);
+    const verdict = sample.verdict?.level;
+    $("overall-verdict").hidden = !verdict;
+    if (verdict) {
+      const verdictColors = { malicious: "critical", suspicious: "medium", clean: "complete" };
+      badge($("verdict-level"), verdictColors[verdict] || "unavailable", verdict.charAt(0).toUpperCase() + verdict.slice(1));
+    }
 
     // NEW: render the complete stored static PE evidence.
     StaticEvidence.render(sample);
@@ -208,6 +215,13 @@
       badge(staticStatus, "not_run", "Unavailable");
       text("static-ml-score", "Static ML scoring is unavailable.");
       text("static-ml-source", staticMl.reason || "No compatible model was configured.");
+    } else if (staticMl.modality === "pdf" || staticMl.modality === "script") {
+      badge(staticStatus, "advisory", "Advisory");
+      const pdf = staticMl.modality === "pdf";
+      const decision = staticMl.malicious ? "At or above threshold" : "Below threshold";
+      text("static-ml-score", `${percent(staticMl.score)}% ${pdf ? "PDF" : "script"} model score · ${decision}`);
+      const source = pdf ? "EMBER2024 PDF features" : "Static script findings";
+      text("static-ml-source", staticMl.threshold === null ? source : `${source} · threshold ${percent(staticMl.threshold)}%`);
     } else {
       const level = staticMl.riskLevel || "unknown risk";
       const decision = staticMl.malicious === true ? "flagged" : "not flagged";
@@ -234,7 +248,7 @@
 
     $("signature-alert").hidden = vm.signatureMatch !== true;
     text("signature-alert",
-      `Known signature matched${vm.signatureName ? ": " + vm.signatureName : ""}. Review this finding separately from the behavioral score.`);
+      `Known signature matched${vm.signatureName ? ` (${vm.signatureName})` : ""}.`);
     $("synthetic-notice").hidden = !vm.synthetic;
     const learning = sample.signature_learning;
     const learningLabels = {
@@ -258,25 +272,24 @@
     }));
 
     const score = vm.risk === null ? null : percent(vm.risk);
+    const decision = vm.behavioralFlagged === null ? null : vm.behavioralFlagged ? "Flagged activity" : "Below cutoff";
     text("risk-value", score === null ? "—" : score);
     text("risk-scale", score === null ? "Unavailable" : "out of 100");
 
     $("risk-gauge").setAttribute(
       "aria-label",
-      score === null ? "Risk score unavailable"
-        : `Behavioral risk score: ${score} out of 100. ${vm.level}.`
+      score === null ? "Behavioral ML score unavailable"
+        : `Behavioral ML score ${score} out of 100. ${decision || vm.level}.`
     );
     $("gauge-fill").setAttribute("stroke-dasharray", `${score ?? 0} 100`);
     $("gauge-fill").dataset.level = vm.level;
 
-    badge($("risk-level"), vm.level,
-      vm.level === "Unavailable"
-        ? vm.level
-        : vm.level.charAt(0).toUpperCase() + vm.level.slice(1));
+    badge($("risk-level"), vm.behavioralFlagged ? "medium" : vm.level,
+      decision || vm.level.charAt(0).toUpperCase() + vm.level.slice(1));
 
     text("risk-source", score === null
-      ? "No usable behavioral verdict"
-      : `Source: ${vm.source}`);
+      ? vm.behavioralUnavailableReason || "No usable behavioral verdict"
+      : vm.behavioralAdvisory ? `${vm.source} · Advisory score` : `Source: ${vm.source}`);
 
     text("risk-threshold", vm.threshold === null
       ? "Decision threshold unavailable"

@@ -1,4 +1,4 @@
-"""Score PE analyzer evidence or non-PE content-analysis evidence."""
+"""Score PDF bytes, PE analyzer evidence, or non-PE content-analysis evidence."""
 from __future__ import annotations
 
 import json
@@ -10,52 +10,91 @@ from typing import Any
 from config import (
     STATIC_FEATURE_COLUMNS, STATIC_FEATURE_SCHEMA_VERSION,
     STATIC_PE_FEATURE_COLUMNS, STATIC_PE_FEATURE_SCHEMA_VERSION,
+    PDF_FEATURE_SCHEMA_VERSION, PDF_MAX_BYTES,
+    SCRIPT_STATIC_FORMATS, SCRIPT_STATIC_SCHEMA_VERSION,
 )
-from static_features import extract_pe_features, extract_static_features
+from static_features import extract_pe_features, extract_script_features, extract_static_features
 from authenticode import verify_authenticode
 
 
+def unavailable(modality, schema_version, reason):
+    return {"status": "unavailable", "modality": modality, "reason": reason,
+            "risk_score": None, "malicious": None, "feature_schema_version": schema_version}
+
+
 def predict(payload: dict[str, Any], pe_model_path: str | None = None,
-            content_model_path: str | None = None) -> dict[str, Any]:
+            content_model_path: str | None = None, pdf_model_path: str | None = None,
+            script_model_path: str | None = None) -> dict[str, Any]:
     file_type = payload.get("file_type")
     static_report = payload.get("static_analysis")
     content_report = payload.get("content_analysis")
-    is_pe = isinstance(static_report, dict) and isinstance(static_report.get("pe"), dict)
-    if is_pe:
+    file_format = file_type.get("format") if isinstance(file_type, dict) else None
+    if file_format == "pdf":
+        modality, schema_version = "pdf", PDF_FEATURE_SCHEMA_VERSION
+        model_path = pdf_model_path or os.environ.get("STATIC_PDF_MODEL")
+    elif file_format in SCRIPT_STATIC_FORMATS:
+        modality, schema_version = "script", SCRIPT_STATIC_SCHEMA_VERSION
+        model_path = script_model_path or os.environ.get(f"STATIC_{file_format.upper()}_MODEL")
+        if not model_path or not Path(model_path).is_file():
+            return unavailable(modality, schema_version, "script_model_not_configured")
+        if not isinstance(content_report, dict):
+            return unavailable(modality, schema_version, "static_evidence_missing")
+    elif file_format == "text":
+        return unavailable(None, None, "plain_text_rules_only")
+    elif isinstance(static_report, dict) and isinstance(static_report.get("pe"), dict):
         modality, schema_version = "pe", STATIC_PE_FEATURE_SCHEMA_VERSION
         static_report = dict(static_report)
         authenticode = verify_authenticode(payload.get("sample_path"))
         static_report["authenticode"] = authenticode
         columns = STATIC_PE_FEATURE_COLUMNS
         model_path = pe_model_path or os.environ.get("STATIC_PE_MODEL")
-        source_report = static_report
     elif isinstance(content_report, dict) and isinstance(file_type, dict):
         modality, schema_version = "content", STATIC_FEATURE_SCHEMA_VERSION
         columns = STATIC_FEATURE_COLUMNS
-        features = extract_static_features(file_type, content_report)
         model_path = content_model_path or os.environ.get("STATIC_CONTENT_MODEL")
-        source_report = content_report
     else:
-        return {"status": "unavailable", "modality": None, "reason": "static_evidence_missing",
-                "risk_score": None, "malicious": None}
+        return unavailable(None, None, "static_evidence_missing")
     if not model_path or not Path(model_path).is_file():
-        return {"status": "unavailable", "modality": modality, "reason": "model_not_configured",
-                "risk_score": None, "malicious": None, "feature_schema_version": schema_version}
+        return unavailable(modality, schema_version, "model_not_configured")
+
+    if modality == "pdf":
+        from pdf_features import PDF_FEATURE_COLUMNS, extract_pdf_features
+
+        columns = PDF_FEATURE_COLUMNS
+        sample_path = payload.get("sample_path")
+        if not sample_path:
+            return unavailable(modality, schema_version, "pdf_bytes_missing")
+        try:
+            with Path(sample_path).open("rb") as stream:
+                pdf_bytes = stream.read(PDF_MAX_BYTES + 1)
+        except FileNotFoundError:
+            return unavailable(modality, schema_version, "pdf_bytes_missing")
+        if len(pdf_bytes) > PDF_MAX_BYTES:
+            return unavailable(modality, schema_version, "pdf_size_out_of_scope")
+        if not pdf_bytes:
+            return unavailable(modality, schema_version, "pdf_bytes_missing")
 
     import joblib
     import numpy as np
     model = joblib.load(model_path)
-    if is_pe:
-        features = extract_pe_features(
-            static_report, set(getattr(model, "sentinel_known_benign_publishers_", []))
-        )
+    schema = getattr(model, "sentinel_static_feature_schema_", None)
+    expected = {"version": schema_version, "modality": modality}
+    if modality == "script":
+        expected["format"] = file_format
+    else:
+        expected["columns"] = list(columns)
+    if schema != expected or (modality != "script" and getattr(model, "n_features_in_", None) != len(columns)):
+        raise ValueError(f"Configured {modality} model has an incompatible feature schema; retrain it.")
+    if modality == "pdf":
+        vector = extract_pdf_features(pdf_bytes).reshape(1, -1)
+    elif modality == "script":
+        vector = [extract_script_features(file_type, content_report)]
+    elif modality == "pe":
+        features = extract_pe_features(static_report, set(getattr(model, "sentinel_known_benign_publishers_", [])))
+        vector = np.asarray([[features[column] for column in columns]], dtype=float)
     else:
         features = extract_static_features(file_type, content_report)
-    schema = getattr(model, "sentinel_static_feature_schema_", None)
-    expected = {"version": schema_version, "columns": list(columns), "modality": modality}
-    if schema != expected or getattr(model, "n_features_in_", None) != len(columns):
-        raise ValueError(f"Configured {modality} model has an incompatible feature schema; retrain it.")
-    vector = np.asarray([[features[column] for column in columns]], dtype=float)
+        vector = np.asarray([[features[column] for column in columns]], dtype=float)
     if not hasattr(model, "predict_proba") or 1 not in list(model.classes_):
         raise ValueError("Static classifier must expose predict_proba and a malicious class 1.")
     classes = list(model.classes_)
@@ -66,8 +105,8 @@ def predict(payload: dict[str, Any], pe_model_path: str | None = None,
         "threshold": threshold, "malicious": probability >= threshold,
         "risk_level": _risk_level(probability), "prediction_source": "trained_model",
         "feature_schema_version": schema_version, "model": Path(model_path).name,
-        "evidence_source": "content_analysis" if modality == "content" else "static_analysis",
-        "findings_used": len(source_report.get("findings", [])) if modality == "content" else None,
+        "evidence_source": {"content": "content_analysis", "script": "content_analysis", "pe": "static_analysis", "pdf": "pdf_bytes"}[modality],
+        "findings_used": len(content_report.get("findings", [])) if modality in ("content", "script") else None,
         "authenticode": authenticode if modality == "pe" else None,
     }
 
@@ -87,7 +126,8 @@ def main() -> None:
         payload = json.load(sys.stdin)
         if not isinstance(payload, dict):
             raise ValueError("Input must be a JSON object")
-        result = predict(payload, payload.get("pe_model_path"), payload.get("content_model_path"))
+        result = predict(payload, payload.get("pe_model_path"), payload.get("content_model_path"),
+                         payload.get("pdf_model_path"), payload.get("script_model_path"))
     except Exception as exc:
         print(json.dumps({"error": "static_ml_failed", "message": str(exc)}), file=sys.stderr)
         raise SystemExit(1)

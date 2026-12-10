@@ -85,6 +85,11 @@ const config = {
   staticMlScriptPath: resolveFromRoot(process.env.STATIC_ML_SCRIPT_PATH || "../ML/static_predict.py"),
   staticPeModelPath: resolveFromRoot(process.env.STATIC_PE_MODEL || "../ML/models/static_pe.joblib"),
   staticContentModelPath: resolveFromRoot(process.env.STATIC_CONTENT_MODEL || "../ML/models/static_content.joblib"),
+  staticPdfModelPath: resolveFromRoot(process.env.STATIC_PDF_MODEL || "../ML/models/static_pdf.joblib"),
+  staticScriptModelPaths: {
+    shell: process.env.STATIC_SHELL_MODEL ? resolveFromRoot(process.env.STATIC_SHELL_MODEL) : null,
+    python: process.env.STATIC_PYTHON_MODEL ? resolveFromRoot(process.env.STATIC_PYTHON_MODEL) : null,
+  },
   staticMlTimeoutMs: parseInt(process.env.STATIC_ML_TIMEOUT_MS || "15000", 10),
   // Analyzer report contract versions (malware_detection/REPORT_CONTRACT.md)
   // this backend accepts. The backend stores the report and passes it to the
@@ -125,6 +130,7 @@ const config = {
   // the shape the ML service expects.
   behavioralMlUrl: process.env.BEHAVIORAL_ML_URL || "http://127.0.0.1:8000/",
   behavioralMlTimeoutMs: parseInt(process.env.BEHAVIORAL_ML_TIMEOUT_MS || "15000", 10),
+  behavioralMlAdvisory: ["1", "true", "yes"].includes((process.env.BEHAVIORAL_ML_ADVISORY || "").trim().toLowerCase()),
 
   // LLM / Threat Intelligence stage (llm-threat-intelligence/). Empty = the
   // stage is skipped. Run through scripts/llm_bridge.py with PYTHON_PATH.

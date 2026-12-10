@@ -442,6 +442,40 @@ from that training split with schema `content-analysis-static-v3` and threshold
 reports. If a checkout reports static ML as unavailable, check that the
 configured model artifact exists. The default PE and content artifacts are tracked in `ML/models/`.
 
+## EMBER2024 PDF static model
+
+Detected PDFs use the PDF-specific model at `ML/models/static_pdf.joblib`. `STATIC_PDF_MODEL` can point the backend at a different compatible artifact. The classifier reads at most 25 MiB of the uploaded file and uses the same byte and printable-string features at training and scan time. PDF rule findings remain available alongside the advisory score. The model score represents the classifier output on its benchmark scale.
+
+The training tool uses only `PDF_train.zip` and `PDF_test.zip` from [the pinned EMBER2024 release](https://huggingface.co/datasets/joyce8/EMBER2024/tree/3d23efef7c0f0b702c5024400cfff4c3744a3832). It verifies both archive hashes and streams their JSON feature rows without extracting sample files. It removes duplicate hashes, keeps weeks 0–41 for training and 42–51 for threshold selection, and evaluates the frozen model on weeks 52–63. The feature contract follows the [EMBER2024 extractor](https://github.com/FutureComputing4AI/EMBER2024/tree/0ef753e81d98bf209f71b03cd331dfc190b5b54d).
+
+With those two archives saved under `ML/models/pdf-static/ember2024`, train from the repository root using new output paths:
+
+```powershell
+.\.venv\Scripts\python.exe -B .\ML\train_pdf_static.py --dataset-dir .\ML\models\pdf-static\ember2024 --artifact .\ML\models\static_pdf.joblib --report .\ML\models\pdf-static\benchmark.json
+```
+
+The local benchmark fit 41,693 records and selected a 21.6% cutoff on validation. On 11,937 eligible official test records it detected 5,592 of 5,999 malicious-labeled PDFs and flagged 118 of 5,938 benign-labeled PDFs. The resulting rates were 93.2% recall and 2.0% false positives. These are benchmark results for this artifact and cutoff. Deployment-specific accuracy needs an independently labeled sample of PDFs representative of Sentinel uploads.
+
+## Standalone shell and Python models
+
+Sentinel applies shell or Python rules when it recognizes the script format, including files saved with `.txt` that have a recognized interpreter line. Plain text uses content rules and keeps standalone shell fork-bomb findings. Shell, Python, and plain text stay outside the Office model's scope.
+
+Train one candidate per language using a JSON array of independently labeled Sentinel reports. Each row carries `sha256`, `software_group`, `split` (`train`, `validation`, or `test`), `label` (0 for benign or 1 for malicious), and the `file_type` and `content_analysis` report objects from a static scan. Keep repeated hashes out of the dataset and group variants of the same project or malware family in one split. The trainer selects the cutoff on validation and reports the candidate and rule-only baseline on the same test split.
+
+To create those reports from a local, independently labeled collection, make a JSON index with `sha256`, `software_group`, `split`, `label`, and `sample_path` for each file. Relative sample paths are resolved from the index directory. An optional `filename` preserves the original extension when inputs are stored under hash names. The preparation command checks each file against its labeled hash, runs static analysis, and exports measurements and rule IDs. Both classes are required in every split of the combined manifest.
+
+```powershell
+.\.venv\Scripts\python.exe -B .\ML\prepare_script_manifest.py --format shell --index path\to\labeled-shell-index.json --baseline .\ML\models\script-static\data\benign-shell-reports.json --output path\to\shell-reports.json
+```
+
+```powershell
+.\.venv\Scripts\python.exe -B .\ML\train_script_static.py --format shell --manifest path\to\shell-reports.json --artifact .\ML\models\static_shell.joblib --report .\ML\models\shell-evaluation.json
+```
+
+Use `--format python` with a separate Python manifest and output paths. Candidate training leaves deployment to an explicit configuration choice. Set `STATIC_SHELL_MODEL` or `STATIC_PYTHON_MODEL` after reviewing the corresponding held-out metrics. Runtime scores are advisory, with rule findings displayed separately.
+
+The signature stage can load independently reviewed malicious hashes with `SIGNATURE_HASHLIST_PATH`. Exact matches apply to known files and keep working if those files are renamed. Measuring detection of unfamiliar scripts requires held-out static reports from both classes.
+
 ## Tests
 
 The behavioral and native validation tests include:

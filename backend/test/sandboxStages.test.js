@@ -119,6 +119,8 @@ test("adapter refuses a run whose Sysmon log could not be parsed", () => {
     assert.equal(err.details.parse_error, "No such file");
     return true;
   });
+  assert.throws(() => toMlReport({ ...sandboxResponse(), parse_error: "No such file" }), { code: "TELEMETRY_PARSE_ERROR" });
+  assert.throws(() => toMlReport({ ...sandboxResponse(), execution_succeeded: false }), { code: "TELEMETRY_UNAVAILABLE" });
 });
 
 test("adapter refuses a response with no telemetry", () => {
@@ -276,6 +278,12 @@ test("pipeline: an empty Sysmon log fails the sandbox stage and is never scored"
     sandbox.server.close();
     ml.server.close();
   }
+});
+
+test("behavioral ML preserves PDF sandbox results without calling the unvalidated scorer", async () => {
+  const stage = createBehavioralMlStage({ callFn: () => assert.fail("Unexpected scorer call") });
+  const output = await stage.run({}, { reports: { file_type: { format: "pdf" }, sandbox: sandboxResponse() } });
+  assert.deepEqual(output.report, { status: "unavailable", reason: "pdf_behavioral_model_unvalidated" });
 });
 
 test("pipeline: the ML service being down fails only behavioral_ml", async () => {

@@ -49,6 +49,7 @@
     if (!source) message = "Unavailable — the sandbox has not returned a successful report.";
     else if (error) message = "Unavailable — sandbox execution or telemetry collection failed.";
     else if (!anyActivity) message = "Unavailable — no observed activity; this run is inconclusive.";
+    else if (!source.collection?.sample_process_guid) message = "Sandbox event totals may include background activity.";
     return { usable, message, source, counts: counts.map(item => usable ? item : { ...item, value: null, events: null }) };
   }
   function view(sample) {
@@ -57,13 +58,25 @@
     const sandboxResult = stage(sample, "sandbox");
     const invalidTelemetry = sandboxResult && (sandboxResult.status === "failed" ||
       (sandboxResult.status === "complete" && !telemetry.usable));
-    const ml = invalidTelemetry ? null : report(sample, "behavioral_ml");
+    const mlReport = report(sample, "behavioral_ml");
+    const detectedFormat = report(sample, "file_type")?.format;
+    const pdf = detectedFormat === "pdf";
+    const unvalidatedPdf = mlReport && (mlReport.reason === "pdf_behavioral_model_unvalidated" ||
+      pdf);
+    const ml = invalidTelemetry || unvalidatedPdf || mlReport?.status === "unavailable" ? null : mlReport;
     const risk = ml && probability(ml.risk_score) ? ml.risk_score : null;
     const signature = report(sample, "signature");
     const signatureMatch = signature ? (signature.matched ?? sample.signature_match) : null;
     const signatureName = signature && object(signature.match) && typeof signature.match.name === "string" ? signature.match.name : null;
     const staticReport = report(sample, "static_ml");
-    const staticMl = staticReport ? {
+    const oldPdfScore = pdf && staticReport?.modality === "content";
+    const oldScriptScore = ["shell", "python", "text"].includes(detectedFormat) && staticReport?.modality === "content";
+    const rulesOnly = oldScriptScore || ["script_model_not_configured", "plain_text_rules_only"].includes(staticReport?.reason);
+    const rulesReason = staticReport?.reason === "script_model_not_configured"
+      ? "Rule-based static analysis completed. A static model for this script type is unavailable."
+      : "Rule-based static analysis is available for this file type.";
+    const staticMl = rulesOnly ? { status: "unavailable", score: null, reason: rulesReason } :
+      oldPdfScore ? { status: "unavailable", score: null, reason: "Rescan to get a PDF-specific model score." } : staticReport ? {
       status: staticReport.status,
       score: probability(staticReport.risk_score) ? staticReport.risk_score : null,
       threshold: probability(staticReport.threshold) ? staticReport.threshold : null,
@@ -81,6 +94,9 @@
     } : null;
     return {
       name: name(sample), active: active(sample), telemetry, risk,
+      behavioralUnavailableReason: unvalidatedPdf ? "PDF behavioral scoring needs a validated model." : null,
+      behavioralAdvisory: ml?.advisory_only === true,
+      behavioralFlagged: risk !== null && typeof ml.malicious === "boolean" ? ml.malicious : null,
       level: risk !== null && typeof ml.risk_level === "string" ? ml.risk_level : "Unavailable",
       source: risk === null ? "Unavailable" : ml.prediction_source === "trained_model" ? "Trained classifier" :
         ml.prediction_source === "heuristic" ? "Heuristic" : "Source not reported",
@@ -94,7 +110,8 @@
       synthetic: Boolean(telemetry.source && telemetry.source.metadata && telemetry.source.metadata.synthetic === true),
       stages: STAGES.map(([key, label]) => {
         const result = stage(sample, key);
-        const status = result && ["running", "complete", "failed"].includes(result.status) ? result.status : active(sample) ? "pending" : "not_run";
+        const status = key === "behavioral_ml" && unvalidatedPdf ? "unavailable" :
+          result && ["running", "complete", "failed"].includes(result.status) ? result.status : active(sample) ? "pending" : "not_run";
         return { key, label, status, error: status === "failed" ?
           (result.error && typeof result.error.message === "string" ? result.error.message : "This stage failed.") : null };
       }),

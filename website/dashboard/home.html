@@ -429,6 +429,9 @@
 			if (r.status === "running" && shown === "waiting") {
 				startStep(step);
 				stepShown[step - 1] = "running";
+			} else if (r.status === "complete" && r.stage === "behavioral_ml" && r.report?.reason === "pdf_behavioral_model_unvalidated") {
+				coins[step - 1].classList.remove("spinning");
+				setStepLabel(step, "skipped", "Unavailable for PDFs");
 			} else if (r.status === "complete" && shown !== "complete") {
 				if (shown === "waiting") startStep(step);
 				endStep(step);
@@ -463,6 +466,8 @@
 			list.append(row);
 		}
 
+		const verdict = sample.verdict?.level;
+		if (verdict) addRow("Overall verdict", verdict.charAt(0).toUpperCase() + verdict.slice(1));
 		if (sample.signature_match === true) {
 			const sig = find("signature");
 			const match = sig && sig.report && sig.report.match;
@@ -510,20 +515,32 @@
 				const detail = document.createElement("div");
 				const score = document.createElement("strong");
 				score.className = "scan-score-value";
-				score.textContent = (result.risk_score * 100).toFixed(1) + "% · " + (result.malicious === true ? "Flagged" : "Not flagged") + (result.risk_level ? " (" + result.risk_level + ")" : "");
+				const pdf = result.modality === "pdf";
+				const script = result.modality === "script";
+				const advisory = pdf ? "Advisory PDF score" : script ? "Advisory script score" : null;
+				const decision = advisory ? advisory + " · " + (result.malicious ? "At or above threshold" : "Below threshold") :
+					(result.malicious === true ? "Flagged" : "Not flagged") + (result.risk_level ? " (" + result.risk_level + ")" : "");
+				score.textContent = (result.risk_score * 100).toFixed(1) + "% · " + decision;
 				detail.append(score);
-				const source = result.modality === "pe" ? "PE static analysis" : "non-PE content analysis";
+				const source = pdf ? "EMBER2024 PDF features" : script ? "Static script findings" : result.modality === "pe" ? "PE static analysis" : "non-PE content analysis";
 				const metadata = document.createElement("span");
 				metadata.className = "scan-summary-meta";
-				metadata.textContent = "Source: " + source + " · threshold " + (typeof result.threshold === "number" ? (result.threshold * 100).toFixed(0) + "%" : "unavailable") + (result.feature_schema_version ? " · schema " + result.feature_schema_version : "");
+				metadata.textContent = "Source: " + source + " · threshold " + (typeof result.threshold === "number" ? (result.threshold * 100).toFixed(pdf ? 1 : 0) + "%" : "unavailable") + (result.feature_schema_version ? " · schema " + result.feature_schema_version : "");
 				detail.append(metadata);
 				addRow("Static ML score", detail, "scan-ml-row");
+			} else if (["script_model_not_configured", "plain_text_rules_only"].includes(result.reason)) {
+				addRow("Static ML score", "Rule-based analysis only. See Static findings.");
 			} else {
 				addRow("Static ML score", "Unavailable" + (result.reason ? ": " + result.reason : ""));
 			}
 		}
 		const ml = find("behavioral_ml");
-		if (ml && ml.report) {
+		if (ml?.report?.reason === "pdf_behavioral_model_unvalidated") {
+			addRow("Behavioral risk", "PDF behavioral scoring needs a validated model.");
+		} else if (ml?.report?.advisory_only === true && typeof ml.report.risk_score === "number") {
+			const decision = ml.report.malicious === true ? " · Flagged activity" : ml.report.malicious === false ? " · Below cutoff" : "";
+			addRow("Behavioral score", (ml.report.risk_score * 100).toFixed(1) + "/100 · Advisory" + decision);
+		} else if (ml && ml.report) {
 			const level = ml.report.risk_level || (ml.report.malicious ? "malicious" : "benign");
 			const score = typeof ml.report.risk_score === "number" ? " (score " + ml.report.risk_score + ")" : "";
 			addRow("Behavioral risk", level + score);

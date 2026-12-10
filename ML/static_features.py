@@ -1,10 +1,12 @@
 """Feature extraction for independent PE and content-analysis report schemas."""
 from __future__ import annotations
 
+import math
+import re
 from typing import Any
 
 from config import (
-    STATIC_FEATURE_COLUMNS, STATIC_PE_ARCHITECTURES, STATIC_PE_FEATURE_COLUMNS,
+    SCRIPT_STATIC_FORMATS, STATIC_FEATURE_COLUMNS, STATIC_PE_ARCHITECTURES, STATIC_PE_FEATURE_COLUMNS,
 )
 
 
@@ -45,6 +47,33 @@ def extract_static_features(file_type: dict[str, Any], content_analysis: dict[st
         else:
             values["finding_id_unknown_count"] += 1
     return values
+
+
+def extract_script_features(file_type: dict[str, Any], content_analysis: dict[str, Any]) -> dict[str, int | float]:
+    """Use bounded static measurements and rule IDs without retaining source text or filenames."""
+    counts = extract_static_features(file_type, content_analysis)
+    if file_type["format"] not in SCRIPT_STATIC_FORMATS or file_type["category"] != "script":
+        raise ValueError("Expected a standalone shell or Python script report.")
+    details = content_analysis.get("details")
+    if not isinstance(details, dict):
+        raise ValueError("Script report is missing its measurements.")
+    size = _nonnegative_int(file_type.get("size"), "file_type.size")
+    lines = _nonnegative_int(details.get("lines"), "details.lines")
+    entropy = details.get("entropy")
+    if type(entropy) not in (int, float) or not math.isfinite(entropy) or not 0 <= entropy <= 8:
+        raise ValueError("Script entropy must be a finite number between 0 and 8.")
+
+    features = {
+        "log_file_bytes": math.log1p(size), "log_line_count": math.log1p(lines), "entropy": entropy,
+        **{key: counts[key] for key in ("finding_count", "finding_severity_low", "finding_severity_medium", "finding_severity_high")},
+    }
+    for finding in content_analysis["findings"]:
+        rule_id = finding["id"]
+        if not re.fullmatch(r"[a-z0-9_]{1,100}", rule_id):
+            raise ValueError("Expected a simple static analysis rule ID.")
+        key = f"rule_{rule_id}"
+        features[key] = features.get(key, 0) + 1
+    return features
 
 
 def extract_pe_features(report: dict[str, Any], known_benign_publishers: set[str] | None = None) -> dict[str, int | float]:

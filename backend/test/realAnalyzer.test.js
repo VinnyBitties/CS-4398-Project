@@ -61,7 +61,7 @@ test("a real PE is analyzed by malware_detection/analyze.py", { skip }, async ()
 test("a file that is not a PE fails static_analysis with the analyzer's reason", { skip }, async () => {
   const res = await request(app)
     .post("/api/samples?wait=true")
-    .attach("file", Buffer.from("inert text only"), "not-a-pe.txt");
+    .attach("file", Buffer.from("inert text only"), "not-a-pe.bin");
 
   assert.equal(res.status, 201);
   assert.equal(res.body.status, "completed");
