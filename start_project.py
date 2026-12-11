@@ -44,7 +44,11 @@ def ml_python_path() -> Path:
 # scikit-learn 1.9.1 (pinned in requirements.txt to match the bundled models)
 # needs Python 3.11 or newer. macOS's built-in python3 is 3.9.
 MIN_PYTHON = (3, 11)
-PYTHON_CANDIDATES = [f"3.{minor}" for minor in range(14, MIN_PYTHON[1] - 1, -1)]
+# Prefer versions with ready-made packages for every dependency: yara-python
+# 4.5.4 has no Python 3.14 wheels, so on 3.14 it has to compile and usually
+# fails. 3.14 is used only when nothing older is installed.
+PREFERRED_PYTHON = ["3.13", "3.12", "3.11"]
+PYTHON_CANDIDATES = PREFERRED_PYTHON + ["3.14"]
 
 
 def python_version(command: list[str]) -> tuple[int, int] | None:
@@ -65,8 +69,9 @@ def python_version(command: list[str]) -> tuple[int, int] | None:
 
 
 def find_recent_python() -> list[str] | None:
-    """A Python >= MIN_PYTHON to build the runtime with: this one, or another installed one."""
-    if sys.version_info[:2] >= MIN_PYTHON:
+    """A Python >= MIN_PYTHON to build the runtime with, preferring PREFERRED_PYTHON."""
+    running = f"{sys.version_info[0]}.{sys.version_info[1]}"
+    if running in PREFERRED_PYTHON:
         return [sys.executable]
     candidates: list[list[str]] = []
     if os.name == "nt":
@@ -85,6 +90,8 @@ def find_recent_python() -> list[str] | None:
         version = python_version(command)
         if version and version >= MIN_PYTHON:
             return command
+    if sys.version_info[:2] >= MIN_PYTHON:
+        return [sys.executable]
     return None
 
 
@@ -129,23 +136,40 @@ def prepare_ml_python() -> Path:
     return python
 
 
+def analyzer_requirement(name: str) -> str:
+    """The pinned line for `name` in malware_detection/requirements.txt."""
+    for line in ANALYZER_REQUIREMENTS.read_text().splitlines():
+        if line.strip().lower().startswith(name):
+            return line.strip()
+    return name
+
+
 def ensure_analyzer_support(python: str) -> None:
-    """Install pefile and yara-python for malware_detection/analyze.py."""
-    available = subprocess.run(
-        [python, "-c", "import pefile, yara"], cwd=BACKEND,
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-    if available.returncode == 0:
-        return
-    print("Installing PE analyzer dependencies...", flush=True)
-    result = subprocess.run(
-        [python, "-m", "pip", "install", "-r", str(ANALYZER_REQUIREMENTS)], cwd=BACKEND
-    )
-    if result.returncode:
-        # Not fatal: every other stage still runs, and the report says why
-        # static_analysis failed.
-        print("Could not install PE analyzer dependencies; PE static analysis will be unavailable.",
-              file=sys.stderr, flush=True)
+    """Install pefile (required) and yara-python (optional) for malware_detection/analyze.py.
+
+    They are installed one at a time: yara-python can fail to build (e.g. on
+    Python 3.14, which has no ready-made package), and that must not stop
+    pefile from installing. Without yara, the analyzer reports YARA as
+    unavailable and everything else still runs.
+    """
+    def importable(module: str) -> bool:
+        return subprocess.run([python, "-c", f"import {module}"], cwd=BACKEND,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+    def install(requirement: str) -> bool:
+        return subprocess.run([python, "-m", "pip", "install", requirement], cwd=BACKEND).returncode == 0
+
+    if not importable("pefile"):
+        print("Installing the PE analyzer (pefile)...", flush=True)
+        if not install(analyzer_requirement("pefile")):
+            print("Could not install pefile; PE static analysis will be unavailable.",
+                  file=sys.stderr, flush=True)
+    if not importable("yara"):
+        print("Installing YARA rule scanning (yara-python)...", flush=True)
+        if not install(analyzer_requirement("yara-python")):
+            print("Could not install yara-python, so YARA rule matching is off; the rest of the "
+                  "PE analysis still runs. It installs on Python 3.11-3.13: delete ML/.venv-runtime "
+                  "and start again with one of those installed.", file=sys.stderr, flush=True)
 
 
 def missing_python_message() -> str:
