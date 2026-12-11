@@ -1,0 +1,192 @@
+.page {
+	display: flex;
+	justify-content: center;
+}
+
+.content-container {
+	display: block;
+	width: 300px;
+}
+
+.input-container > * {
+	position: relative;
+	display: flex;
+	justify-content: center;
+	margin-top: 10px;
+}
+
+/*SOURCE: https://developer.mozilla.org/en-US/docs/Web/API/HTML_Drag_and_Drop_API/File_drag_and_drop*/
+#drop-zone {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	/*width: 300px;*/
+	width: 100%;
+	height: 200px;
+	padding: 1em;
+	border: 3px solid #cccccc;
+	border-radius: 4px;
+	color: slategray;
+	cursor: pointer;
+	color: white;
+	background: radial-gradient(circle, #d9b05f, #2225);
+}
+
+#file-input {
+	display: none;
+}
+
+.submit-file-link-check > button {
+	width: 100%;
+	height: 30px;
+	border-radius: 50px;
+	background-color: #00cc00;
+	font-size: 20px;
+}
+
+.progress-container {
+	display: none;
+	width: 300px;
+}
+
+.progress-step {
+	background: #fff8;
+	margin: 4px 0px;
+	height: 45px;
+	display: grid;
+	grid-template-columns: 15% 85%;
+	border: 2px solid gray;
+	padding: 5px 5px 5px 5px;
+}
+
+.progress-step-content {
+	display: grid;
+	grid-template-rows: 50% 50%;
+}
+
+.progress-type {
+	font-weight: bold;
+}
+
+.progress-state.complete {
+	color: green;
+}
+
+.progress-state.running {
+	color: #777720;
+}
+
+.progress-state.failed {
+	color: #b00020;
+}
+
+.progress-state.skipped {
+	color: #777;
+}
+
+#scan-message {
+	min-height: 20px;
+	margin-bottom: 14px;
+	font-weight: normal;
+}
+
+#scan-message.error {
+	color: #b00020;
+	font-weight: bold;
+}
+
+.scan-summary-card {
+	padding: 14px 16px;
+	border: 1px solid #cbd5c7;
+	border-radius: 10px;
+	background: #fff8;
+	color: #27352c;
+}
+
+.scan-summary-card h3 {
+	margin: 0 0 10px;
+	font-size: 1.05rem;
+}
+
+.scan-summary-list {
+	margin: 0;
+}
+
+.scan-summary-row {
+	display: grid;
+	grid-template-columns: minmax(120px, 155px) minmax(0, 1fr);
+	gap: 8px 14px;
+	padding: 9px 0;
+	border-top: 1px solid #e1e8de;
+}
+
+.scan-summary-row dt {
+	font-weight: 700;
+}
+
+.scan-summary-row dd {
+	min-width: 0;
+	margin: 0;
+	line-height: 1.5;
+}
+
+.scan-finding-list {
+	margin: 5px 0 0;
+	padding-left: 20px;
+}
+
+.scan-finding-list li + li {
+	margin-top: 4px;
+}
+
+.scan-score-value {
+	display: block;
+	font-size: 1.05rem;
+}
+
+.scan-summary-meta {
+	display: block;
+	margin-top: 3px;
+	color: #58665b;
+	font-size: 0.88rem;
+}
+
+@media (max-width: 520px) {
+	.scan-summary-row {
+		grid-template-columns: 1fr;
+		gap: 3px;
+	}
+}
+
+.scan-again-container {
+	text-align: center;
+	margin-top: 10px;
+}
+
+#scan-again {
+	display: none;
+	padding: 6px 16px;
+	border: 2px solid lightgray;
+	border-radius: 50px;
+	cursor: pointer;
+}
+
+#view-results:not([hidden]) {
+	display: inline-block;
+	margin: 8px;
+	padding: 8px 18px;
+	border-radius: 8px;
+	background: #232927;
+	color: #ffe082;
+	text-decoration: none;
+	font-weight: bold;
+}
+
+.progress-type.waiting {
+	color: black;
+}
+
+.progress-step .side {
+	font-size: 20px;
+	border-width: 2px;
+}

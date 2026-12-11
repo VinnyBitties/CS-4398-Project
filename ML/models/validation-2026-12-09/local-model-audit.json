@@ -1,0 +1,93 @@
+{
+  "pdf_static_confirmed_frozen_test": {
+    "records": 11937,
+    "true_negative": 5820,
+    "false_positive": 118,
+    "false_negative": 407,
+    "true_positive": 5592,
+    "false_positive_rate": 0.019872010778039743,
+    "recall": 0.9321553592265378,
+    "roc_auc": 0.9894993726079081,
+    "average_precision": 0.9917579610034072
+  },
+  "pdf_static_artifact_sha256": "f3231013fd3d863079ce83f9dff17988b6a95e1ae601f648458f612da70357b4",
+  "pdf_static_test_exclusions": {
+    "duplicate_sha256": 12000,
+    "unlabeled": 0,
+    "size_out_of_scope": 63
+  },
+  "current_behavioral_threshold": 0.242,
+  "behavioral_pdf_benign_replays_same_file": [
+    {
+      "risk_score": 0.259,
+      "flagged_at_current_cutoff": true,
+      "attribution_marker": false
+    },
+    {
+      "risk_score": 0.631,
+      "flagged_at_current_cutoff": true,
+      "attribution_marker": false
+    },
+    {
+      "risk_score": 0.631,
+      "flagged_at_current_cutoff": true,
+      "attribution_marker": false
+    }
+  ],
+  "live_capture_unique_files": {
+    "pdf": {
+      "scanned": 2,
+      "telemetry_collected": 2,
+      "with_attribution_marker": 0,
+      "label_0_telemetry_collected": 0,
+      "label_1_telemetry_collected": 0,
+      "label_0_with_attribution_marker": 0,
+      "label_1_with_attribution_marker": 0
+    },
+    "pe": {
+      "scanned": 2,
+      "telemetry_collected": 1,
+      "with_attribution_marker": 0,
+      "label_0_telemetry_collected": 0,
+      "label_1_telemetry_collected": 0,
+      "label_0_with_attribution_marker": 0,
+      "label_1_with_attribution_marker": 0
+    },
+    "pptx": {
+      "scanned": 1,
+      "telemetry_collected": 1,
+      "with_attribution_marker": 0,
+      "label_0_telemetry_collected": 0,
+      "label_1_telemetry_collected": 0,
+      "label_0_with_attribution_marker": 0,
+      "label_1_with_attribution_marker": 0
+    },
+    "shell": {
+      "scanned": 1,
+      "telemetry_collected": 1,
+      "with_attribution_marker": 0,
+      "label_0_telemetry_collected": 0,
+      "label_1_telemetry_collected": 1,
+      "label_0_with_attribution_marker": 0,
+      "label_1_with_attribution_marker": 0
+    },
+    "python": {
+      "scanned": 0,
+      "telemetry_collected": 0,
+      "with_attribution_marker": 0,
+      "label_0_telemetry_collected": 0,
+      "label_1_telemetry_collected": 0,
+      "label_0_with_attribution_marker": 0,
+      "label_1_with_attribution_marker": 0
+    },
+    "text": {
+      "scanned": 0,
+      "telemetry_collected": 0,
+      "with_attribution_marker": 0,
+      "label_0_telemetry_collected": 0,
+      "label_1_telemetry_collected": 0,
+      "label_0_with_attribution_marker": 0,
+      "label_1_with_attribution_marker": 0
+    }
+  }
+}

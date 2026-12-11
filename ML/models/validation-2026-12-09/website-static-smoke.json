@@ -1,0 +1,32 @@
+[
+  {
+    "file_type": "pe",
+    "status": "scored",
+    "score_source_or_reason": "pe"
+  },
+  {
+    "file_type": "pdf",
+    "status": "scored",
+    "score_source_or_reason": "pdf"
+  },
+  {
+    "file_type": "pptx",
+    "status": "scored",
+    "score_source_or_reason": "content"
+  },
+  {
+    "file_type": "shell",
+    "status": "unavailable",
+    "score_source_or_reason": "script_model_not_configured"
+  },
+  {
+    "file_type": "python",
+    "status": "unavailable",
+    "score_source_or_reason": "script_model_not_configured"
+  },
+  {
+    "file_type": "text",
+    "status": "unavailable",
+    "score_source_or_reason": "plain_text_rules_only"
+  }
+]

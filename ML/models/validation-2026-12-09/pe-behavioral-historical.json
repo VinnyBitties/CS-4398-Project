@@ -1,0 +1,167 @@
+{
+  "cohort": "historical-test",
+  "estimator": "random-forest",
+  "feature_view": "behavioral",
+  "label_basis": "unverified_publisher_labels",
+  "status": "experimental",
+  "artifact_sha256": "c6b5a7b2c27924733d0fe16bf6c35dba09a26c7f6290e7d0b594796ca043627d",
+  "evaluation_manifest_sha256": "772b4bb357455c2261613b142598af4f9e9e9cfb5873115a107a62fe577e4052",
+  "threshold": 0.8280061552788891,
+  "target_false_alarm_rate": 0.01,
+  "target_detection_rate": 0.9,
+  "checks": {
+    "false_alarm_upper_within_target": false,
+    "detection_lower_meets_target": false,
+    "calibration_improves_brier_and_log_loss": true
+  },
+  "overall": {
+    "records": 96,
+    "scored": 96,
+    "coverage": 1.0,
+    "benign": 50,
+    "malicious": 46,
+    "benign_unscored": 0,
+    "malicious_unscored": 0,
+    "false_positives": 1,
+    "false_negatives_among_scored": 32,
+    "false_positive_rate_among_scored": 0.02,
+    "recall_among_scored": 0.30434782608695654,
+    "recall_including_unscored": 0.30434782608695654
+  },
+  "subgroups": {
+    "unspecified": {
+      "records": 96,
+      "scored": 96,
+      "coverage": 1.0,
+      "benign": 50,
+      "malicious": 46,
+      "benign_unscored": 0,
+      "malicious_unscored": 0,
+      "false_positives": 1,
+      "false_negatives_among_scored": 32,
+      "false_positive_rate_among_scored": 0.02,
+      "recall_among_scored": 0.30434782608695654,
+      "recall_including_unscored": 0.30434782608695654
+    }
+  },
+  "unavailable_reasons": {},
+  "grouped_one_sided_bounds": {
+    "benign_groups_scored": 39,
+    "benign_groups_with_any_false_alarm": 1,
+    "false_alarm_upper_95": 0.1159521487579241,
+    "malicious_groups": 44,
+    "malicious_groups_with_all_files_detected": 14,
+    "detection_lower_95": 0.20370116396344845
+  },
+  "raw": {
+    "brier": 0.17150813021110958,
+    "log_loss": 0.5179470080757422,
+    "roc_auc": 0.846304347826087,
+    "calibration": [
+      {
+        "range": [
+          0.2,
+          0.4
+        ],
+        "count": 28,
+        "mean_score": 0.2700529389720123,
+        "malicious_fraction": 0.07142857142857142
+      },
+      {
+        "range": [
+          0.4,
+          0.6
+        ],
+        "count": 48,
+        "mean_score": 0.447099772436722,
+        "malicious_fraction": 0.5208333333333334
+      },
+      {
+        "range": [
+          0.6,
+          0.8
+        ],
+        "count": 9,
+        "mean_score": 0.6984488301170775,
+        "malicious_fraction": 1.0
+      },
+      {
+        "range": [
+          0.8,
+          1.0
+        ],
+        "count": 11,
+        "mean_score": 0.9034209827328344,
+        "malicious_fraction": 0.9090909090909091
+      }
+    ]
+  },
+  "sigmoid": {
+    "brier": 0.15945129722346502,
+    "log_loss": 0.48694481100589604,
+    "roc_auc": 0.846304347826087,
+    "calibration": [
+      {
+        "range": [
+          0.0,
+          0.2
+        ],
+        "count": 12,
+        "mean_score": 0.17281423957661868,
+        "malicious_fraction": 0.08333333333333333
+      },
+      {
+        "range": [
+          0.2,
+          0.4
+        ],
+        "count": 16,
+        "mean_score": 0.23689933170645772,
+        "malicious_fraction": 0.0625
+      },
+      {
+        "range": [
+          0.4,
+          0.6
+        ],
+        "count": 41,
+        "mean_score": 0.4226670459456163,
+        "malicious_fraction": 0.4878048780487805
+      },
+      {
+        "range": [
+          0.6,
+          0.8
+        ],
+        "count": 11,
+        "mean_score": 0.684994176463431,
+        "malicious_fraction": 0.8181818181818182
+      },
+      {
+        "range": [
+          0.8,
+          1.0
+        ],
+        "count": 16,
+        "mean_score": 0.9183352370632847,
+        "malicious_fraction": 0.9375
+      }
+    ]
+  },
+  "development_prevalence_baseline": {
+    "brier": 0.25286287923854855,
+    "log_loss": 0.6988855894875939,
+    "roc_auc": 0.5,
+    "calibration": [
+      {
+        "range": [
+          0.4,
+          0.6
+        ],
+        "count": 96,
+        "mean_score": 0.5365853658536587,
+        "malicious_fraction": 0.4791666666666667
+      }
+    ]
+  }
+}

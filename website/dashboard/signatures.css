@@ -1,0 +1,13 @@
+#candidate-content { display:grid; gap:14px; min-width:0; }
+#candidate-detail { min-width:0; }
+#candidate-filter,#review-action,#review-reason { display:block; width:100%; margin:6px 0 12px; padding:7px; border:2px inset #eee; background:#fff5d9; color:#222; font:14px Arial,sans-serif; }
+#review-reason { resize:vertical; }
+#candidate-dates { margin:12px 0; }
+.occurrence { border-top:2px groove #eee; padding:12px 0; overflow-wrap:anywhere; }
+.occurrence h3 { font-size:16px; margin-bottom:8px; }
+.occurrence p { margin:5px 0; }
+.evidence-json { white-space:pre-wrap; overflow-wrap:anywhere; max-height:360px; overflow:auto; background:#fff5d9; padding:10px; font-size:12px; }
+#review-history { padding-left:20px; overflow-wrap:anywhere; }
+#review-history li { margin:12px 0; }
+#candidate-hash { margin-bottom:12px; }
+#retry-candidate { margin-bottom:12px; }

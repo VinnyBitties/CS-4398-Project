@@ -1,9 +1,9 @@
 "use strict";
 
 /**
- * Wraps the static analyzer (malware_detection/analyze.py) as documented in
- * that component's DEMO_AND_HANDOFF.md ("Future Node.js integration (design
- * only)" section). This file is the implementation of that design:
+ * Wraps the static analyzer (malware_detection/analyze.py), following the
+ * Node.js integration design that component originally documented and the
+ * I/O contract in malware_detection/REPORT_CONTRACT.md:
  *
  *   1. Resolve absolute paths for the Python interpreter, the analyzer
  *      script, and the input file. Launch with spawn(), args passed
@@ -25,13 +25,14 @@ const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const config = require("../config");
 
-const MAX_CAPTURED_BYTES = 10 * 1024 * 1024; // bound stdout/stderr capture
+// Full string evidence from an admitted 25 MiB upload can exceed 10 MiB.
+const MAX_REPORT_BYTES = 64 * 1024 * 1024;
 
 class AnalyzerError extends Error {
   constructor(message, code, details) {
     super(message);
     this.name = "AnalyzerError";
-    this.code = code; // 'LAUNCH_FAILED' | 'TIMEOUT' | 'NONZERO_EXIT' | 'BAD_JSON' | 'UNSUPPORTED_SCHEMA' | 'INPUT_NOT_FOUND'
+    this.code = code;
     this.details = details;
   }
 }
@@ -65,7 +66,8 @@ function runAnalyzer(inputFilePath) {
       windowsHide: true,
     });
 
-    let stdout = "";
+    const chunks = [];
+    let reportBytes = 0;
     let stderr = "";
     let settled = false;
     let timedOut = false;
@@ -84,10 +86,18 @@ function runAnalyzer(inputFilePath) {
     }
 
     child.stdout.on("data", (chunk) => {
-      if (stdout.length < MAX_CAPTURED_BYTES) stdout += chunk.toString("utf8");
+      if (settled) return;
+      reportBytes += chunk.length;
+      if (reportBytes > MAX_REPORT_BYTES) {
+        child.kill("SIGKILL");
+        finish(new AnalyzerError("Static evidence exceeded the 64 MiB report limit", "OUTPUT_LIMIT"));
+        return;
+      }
+      chunks.push(chunk);
     });
+    child.stderr.setEncoding("utf8");
     child.stderr.on("data", (chunk) => {
-      if (stderr.length < MAX_CAPTURED_BYTES) stderr += chunk.toString("utf8");
+      if (stderr.length < 4000) stderr += chunk.slice(0, 4000 - stderr.length);
     });
 
     child.on("error", (err) => {
@@ -96,6 +106,7 @@ function runAnalyzer(inputFilePath) {
     });
 
     child.on("close", (exitCode, signal) => {
+      if (settled) return;
       if (timedOut) {
         finish(
           new AnalyzerError("Analyzer timed out", "TIMEOUT", {
@@ -106,17 +117,37 @@ function runAnalyzer(inputFilePath) {
         return;
       }
       if (exitCode !== 0) {
+        // The contract's failure shape is {"error", "message"} as JSON on
+        // stderr (e.g. PEFormatError for a file that is not a PE). Surface
+        // it when present so the dashboard can show the analyzer's reason.
+        let analyzerError = null;
+        try {
+          const parsed = JSON.parse(stderr);
+          if (parsed && typeof parsed.error === "string") {
+            analyzerError = { error: parsed.error, message: String(parsed.message ?? "") };
+          }
+        } catch (_) {
+          /* stderr was not the contract's JSON error; keep the raw text below */
+        }
         finish(
-          new AnalyzerError("Analyzer exited with a nonzero status", "NONZERO_EXIT", {
-            exitCode,
-            signal,
-            stderr: stderr.slice(0, 4000),
-          })
+          new AnalyzerError(
+            analyzerError
+              ? `Analyzer rejected the file: ${analyzerError.error}: ${analyzerError.message}`
+              : "Analyzer exited with a nonzero status",
+            "NONZERO_EXIT",
+            {
+              exitCode,
+              signal,
+              analyzer_error: analyzerError,
+              stderr: stderr.slice(0, 4000),
+            }
+          )
         );
         return;
       }
 
       let report;
+      const stdout = Buffer.concat(chunks, reportBytes).toString("utf8");
       try {
         report = JSON.parse(stdout);
       } catch (parseErr) {
@@ -129,12 +160,12 @@ function runAnalyzer(inputFilePath) {
         return;
       }
 
-      if (!config.supportedSchemaVersions.includes(report.schema_version)) {
+      if (!config.supportedSchemaVersions.includes(report?.schema_version)) {
         finish(
           new AnalyzerError(
-            `Unsupported analyzer schema_version: ${report.schema_version}`,
+            `Unsupported analyzer schema_version: ${report?.schema_version}`,
             "UNSUPPORTED_SCHEMA",
-            { received: report.schema_version, supported: config.supportedSchemaVersions }
+            { received: report?.schema_version, supported: config.supportedSchemaVersions }
           )
         );
         return;

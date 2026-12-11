@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Signature review · Coin Flip Defense</title>
+  <link rel="icon" type="image/svg+xml" href="../head.svg">
+  <link rel="stylesheet" href="dashboard.css"><link rel="stylesheet" href="reports.css">
+  <link rel="stylesheet" href="../retro.css"><link rel="stylesheet" href="signatures.css">
+  <script src="../api.js" defer></script><script src="../retro-loading.js" defer></script><script src="signatures.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#review-main">Skip to signature review</a>
+  <nav class="sidebar" aria-label="Main navigation" data-retro-render>
+    <div class="brand"><span class="brand-coin" aria-hidden="true">◒</span> Coin Flip<br>Defense<br><small>~ cyber headquarters ~</small></div>
+    <a href="home.html">Home</a><a href="reports.html">Reports</a><div class="account" id="account"></div>
+  </nav>
+  <main class="page" id="review-main" tabindex="-1">
+    <header class="page-heading" data-retro-render><div><p class="eyebrow">:: SIGNATURE REVIEW DESK ::</p><h1>Signature review</h1><p class="muted">Remember findings. Review the evidence.</p></div></header>
+    <p id="access-message" class="notice" role="status">Checking reviewer access…</p>
+    <div id="review-workspace" class="workspace" hidden>
+      <aside class="panel history">
+        <div class="section-heading"><h2>Saved findings</h2><button id="refresh-candidates">Refresh</button></div>
+        <label for="candidate-filter">Review status</label>
+        <select id="candidate-filter"><option value="pending">Unconfirmed</option><option value="confirmed">Confirmed</option><option value="rejected">Rejected</option><option value="revoked">Revoked</option><option value="">All statuses</option></select>
+        <p id="list-message" role="status"></p><ul id="candidate-list" class="history-list"></ul>
+        <nav class="pagination" aria-label="Candidate pages"><button id="previous-candidates" disabled aria-label="Previous candidates">←</button><span id="candidate-page">Page 1</span><button id="next-candidates" disabled aria-label="Next candidates">→</button></nav>
+      </aside>
+      <section id="candidate-detail" aria-label="Selected candidate">
+        <p id="review-message" class="notice" role="status">Select a finding to review.</p>
+        <button id="retry-candidate" hidden>Reload selected candidate</button>
+        <div id="candidate-content" hidden>
+          <section class="panel">
+            <div class="section-heading"><h2 id="candidate-title"></h2><span id="candidate-status" class="badge"></span></div>
+            <p>Exact file SHA-256</p><code id="candidate-hash"></code><p id="candidate-dates" class="muted"></p>
+            <p class="notice">An anomaly is not proof of malware. Verify the evidence before confirming. This decision affects future scans for every user sharing this database.</p>
+            <form id="review-form">
+              <label for="review-action">Decision</label><select id="review-action" required></select>
+              <label for="review-reason">Explanation (required)</label><textarea id="review-reason" required maxlength="2000" rows="4"></textarea>
+              <button id="submit-review" type="submit">Save decision</button>
+            </form>
+          </section>
+          <section class="panel"><h2>Detection evidence</h2><p id="occurrence-message" class="muted"></p><div id="occurrences"></div>
+            <nav class="pagination" aria-label="Evidence pages"><button id="previous-evidence" disabled>Previous evidence</button><button id="next-evidence" disabled>Next evidence</button></nav>
+          </section>
+          <section class="panel"><h2>Review history</h2><ol id="review-history"></ol></section>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

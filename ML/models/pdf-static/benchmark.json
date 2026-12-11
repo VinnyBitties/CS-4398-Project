@@ -1,0 +1,60 @@
+{
+  "dataset": {
+    "dataset": "joyce8/EMBER2024",
+    "revision": "3d23efef7c0f0b702c5024400cfff4c3744a3832"
+  },
+  "archives": {
+    "PDF_train.zip": "83a52378e9e5ea2478832443ff449ecba85050bbda111df074b633f822c8a2de",
+    "PDF_test.zip": "953742edb8bbe1f729f32b546c142f8600811a16652822473222e48fc9e826dc"
+  },
+  "schema": "ember2024-pdf-v1",
+  "estimator": "HistGradientBoostingClassifier",
+  "training_records": 41693,
+  "training_weeks": [
+    0,
+    41
+  ],
+  "validation_weeks": [
+    42,
+    51
+  ],
+  "test_weeks": [
+    52,
+    63
+  ],
+  "threshold": 0.21597822495637062,
+  "target_validation_false_positive_rate": 0.01,
+  "validation": {
+    "records": 9960,
+    "true_negative": 4914,
+    "false_positive": 47,
+    "false_negative": 103,
+    "true_positive": 4896,
+    "false_positive_rate": 0.00947389639185648,
+    "recall": 0.9793958791758351,
+    "roc_auc": 0.9975931086237404,
+    "average_precision": 0.9981293342921917
+  },
+  "test": {
+    "records": 11937,
+    "true_negative": 5820,
+    "false_positive": 118,
+    "false_negative": 407,
+    "true_positive": 5592,
+    "false_positive_rate": 0.019872010778039743,
+    "recall": 0.9321553592265378,
+    "roc_auc": 0.9894993726079081,
+    "average_precision": 0.9917579610034072
+  },
+  "excluded_training_archive": {
+    "duplicate_sha256": 52000,
+    "unlabeled": 0,
+    "size_out_of_scope": 347
+  },
+  "excluded_test_archive": {
+    "duplicate_sha256": 12000,
+    "unlabeled": 0,
+    "size_out_of_scope": 63
+  },
+  "model_sha256": "f3231013fd3d863079ce83f9dff17988b6a95e1ae601f648458f612da70357b4"
+}
